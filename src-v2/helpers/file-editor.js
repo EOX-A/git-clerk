@@ -147,13 +147,20 @@ export function fileRepositoryUrl(session, path, doc, changed) {
     return session.url
       ? `${session.url}/${provider === "gitlab" ? "diffs" : "files"}`
       : null;
-  if (!session.repositoryUrl) return session.url || null;
-  const ref = encodeURIComponent(
-    doc?.headSha || session.headSha || session.branch,
-  );
+  return repositoryFilePermalink(session, path, doc) || session.url || null;
+}
+
+export function repositoryFilePermalink(session, path, doc) {
+  if (!session?.repositoryUrl || !path) return null;
+  const sha = doc?.removed ? session.baseSha : doc?.headSha || session.headSha;
+  const revision = sha || (doc?.removed ? session.baseBranch : session.branch);
+  if (!revision) return null;
+  const ref = encodeURIComponent(revision);
   const file = path.split("/").map(encodeURIComponent).join("/");
   const route =
-    { gitlab: `-/blob/${ref}`, forgejo: `src/commit/${ref}` }[provider] ||
-    `blob/${ref}`;
+    {
+      gitlab: `-/blob/${ref}`,
+      forgejo: `src/${sha ? "commit" : "branch"}/${ref}`,
+    }[session.provider] || `blob/${ref}`;
   return `${session.repositoryUrl.replace(/\/$/, "")}/${route}/${file}`;
 }

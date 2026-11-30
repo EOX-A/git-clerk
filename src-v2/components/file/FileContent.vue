@@ -1,7 +1,11 @@
 <script setup>
 import { computed, defineAsyncComponent } from "vue";
 import { Base64 } from "js-base64";
-import { formValue, formText } from "@/helpers/file-editor.js";
+import {
+  formValue,
+  formText,
+  repositoryFilePermalink,
+} from "@/helpers/file-editor.js";
 import FileIcon from "../file-browser/FileIcon.vue";
 import FileSource from "./FileSource.vue";
 import FilePreview from "./FilePreview.vue";
@@ -30,6 +34,9 @@ const readOnly = computed(
     Boolean(props.doc?.unavailable) ||
     !props.session?.canEdit ||
     props.changed?.status === "removed",
+);
+const repositoryFileUrl = computed(() =>
+  repositoryFilePermalink(props.session, props.path, props.doc),
 );
 const mediaFile = computed(() => {
   const doc = props.doc;
@@ -100,6 +107,14 @@ const tabKeyMethod = (event) => {
     </div>
     <p v-else-if="doc.unavailable && !mediaFile" class="p-6 text-ui text-muted">
       {{ doc.unavailable }}
+      <a
+        v-if="repositoryFileUrl"
+        :href="repositoryFileUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-link underline underline-offset-2"
+        >Open it in the repository.</a
+      >
     </p>
     <template v-else>
       <p

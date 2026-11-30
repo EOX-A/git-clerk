@@ -16,8 +16,7 @@ export async function fileContent(context, session, path, signal) {
   if (mediaType && mediaType !== "image/svg+xml") {
     unavailable = "This media file cannot be edited as text.";
   } else if (data.encoding !== "base64" || data.size > 1024 * 1024) {
-    unavailable =
-      "This file is too large to edit here. Open it in the repository.";
+    unavailable = "This file is too large to edit here.";
   } else {
     try {
       text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
@@ -26,8 +25,7 @@ export async function fileContent(context, session, path, signal) {
       if (text.includes("\0")) throw new Error("Binary file");
     } catch {
       text = null;
-      unavailable =
-        "This file is binary or is not UTF-8 text. Open it in the repository.";
+      unavailable = "This file is binary or is not UTF-8 text.";
     }
   }
   return {
