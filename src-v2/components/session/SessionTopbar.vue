@@ -1,5 +1,6 @@
 <script setup>
 import { computed, inject, onMounted, onUnmounted, ref } from "vue";
+import { copyText } from "@/helpers/clipboard.js";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
 import { formatSessionDate } from "@/helpers/session-date.js";
 import { canSubmitSession, sessionChecks } from "@/helpers/session-checks.js";
@@ -29,16 +30,17 @@ const copying = ref(false);
 let copyTimer;
 let disposed = false;
 const copyBranchMethod = async () => {
-  if (!props.session?.branch || copying.value) return;
+  const branch = props.session?.branch;
+  if (!branch || copying.value) return;
   copying.value = true;
   window.clearTimeout(copyTimer);
   try {
-    await navigator.clipboard.writeText(props.session.branch);
+    await copyText(branch);
     if (disposed) return;
     copyState.value = "Copied";
     snackbar.value = {
       text: "Branch name copied",
-      description: props.session.branch,
+      description: branch,
       status: "success",
     };
   } catch {

@@ -1,5 +1,6 @@
 <script setup>
-import { watch } from "vue";
+import { computed, inject, watch } from "vue";
+import { copyText } from "@/helpers/clipboard.js";
 import useOptionsMenu from "@/helpers/use-options-menu.js";
 import SessionIcon from "../session/SessionIcon.vue";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
@@ -19,6 +20,37 @@ const props = defineProps({
   onHistory: { type: Function, default: null },
   repositoryUrl: { type: String, default: null },
 });
+const snackbar = inject("set-snackbar");
+const fileSize = computed(() => {
+  const doc = props.doc;
+  if (!doc?.loaded) return "";
+  const bytes = doc.unavailable ? doc.size : new Blob([doc.text]).size;
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let unit = 0;
+  let value = bytes;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${Number(value.toFixed(1))} ${units[unit]}`;
+});
+const copyPathMethod = async () => {
+  const path = props.path;
+  try {
+    await copyText(path);
+    snackbar.value = {
+      text: "File path copied",
+      description: path,
+      status: "success",
+    };
+  } catch {
+    snackbar.value = {
+      text: "Could not copy the file path. Select it and copy it manually.",
+      status: "error",
+    };
+  }
+};
 const {
   open,
   area,
@@ -40,11 +72,26 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
     >
       <div
         v-if="path"
-        :title="path"
-        class="flex min-w-0 max-w-full overflow-hidden font-mono text-xs whitespace-nowrap"
+        class="flex min-w-0 max-w-full items-center gap-1.5 text-xs whitespace-nowrap"
       >
-        <span class="truncate text-muted">{{ fileDirectory(path) }}</span
-        ><span class="shrink-0 font-medium">{{ fileName(path) }}</span>
+        <span :title="path" class="flex min-w-0 overflow-hidden font-mono">
+          <span class="truncate text-muted">{{ fileDirectory(path) }}</span
+          ><span class="min-w-0 truncate font-medium">{{
+            fileName(path)
+          }}</span>
+        </span>
+        <button
+          type="button"
+          aria-label="Copy file path"
+          title="Copy file path"
+          class="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted hover:bg-hover hover:text-text"
+          @click="copyPathMethod"
+        >
+          <SessionIcon name="copy" class="size-3.5" />
+        </button>
+        <span v-if="fileSize" class="shrink-0 text-muted"
+          ><span aria-hidden="true">· </span>{{ fileSize }}</span
+        >
       </div>
       <span
         v-else
