@@ -18,9 +18,7 @@ export async function updateSession(context, number, action, value = "") {
     if (!canSubmitSession(session))
       throw new Error("Session is not ready for review.");
     const rawMessage =
-      typeof value === "string"
-        ? value
-        : (value?.message ?? value?.body ?? "");
+      typeof value === "string" ? value : (value?.message ?? value?.body ?? "");
     const message = rawMessage.trim();
     const fallbackBody = !session.body?.trim()
       ? [

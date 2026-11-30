@@ -218,9 +218,7 @@ defineExpose({
           class="size-5 shrink-0 rounded object-cover"
         />
         <ChatIcon v-else name="file" class="size-3.5 shrink-0 text-muted" />
-        <span :title="item.name" class="min-w-0 truncate">{{
-          item.name
-        }}</span>
+        <span :title="item.name" class="min-w-0 truncate">{{ item.name }}</span>
         <button
           type="button"
           :aria-label="`Remove ${item.name}`"

@@ -102,7 +102,7 @@ const updatedSessionMethod = async () => {
         >
           <button
             type="button"
-            :aria-label="`${session.title}, Session #${session.number}, ${SESSION_STATUS[sessionTag(session)].label}`"
+            :aria-label="`${session.title}, Session #${session.number}${session.creatorUsername ? `, @${session.creatorUsername}` : ''}, ${SESSION_STATUS[sessionTag(session)].label}`"
             :aria-current="
               Number(route.params.sessionNumber) === session.number
                 ? 'page'
@@ -124,14 +124,14 @@ const updatedSessionMethod = async () => {
             />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-ui">{{ session.title }}</span>
-              <span class="block truncate text-meta font-normal text-muted"
-                >#{{ session.number }} ·
-                {{
-                  group === "repo"
-                    ? SESSION_STATUS[sessionTag(session)].label
-                    : session.repo
-                }}</span
-              >
+              <span class="block truncate text-meta font-normal text-muted">
+                #{{ session.number
+                }}<template v-if="session.creatorUsername">
+                  · @{{ session.creatorUsername }}</template
+                ><template v-if="group === 'repo'">
+                  · {{ SESSION_STATUS[sessionTag(session)].label }}</template
+                >
+              </span>
             </span>
           </button>
           <div class="absolute top-2.5 right-1.5">

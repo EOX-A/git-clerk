@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, onMounted, onUnmounted, ref } from "vue";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
+import { formatSessionDate } from "@/helpers/session-date.js";
 import { canSubmitSession, sessionChecks } from "@/helpers/session-checks.js";
 import SessionIcon from "./SessionIcon.vue";
 import SessionOptions from "./SessionOptions.vue";
@@ -55,6 +56,7 @@ const copyBranchMethod = async () => {
 const status = computed(() =>
   props.session ? SESSION_STATUS[sessionTag(props.session)] : null,
 );
+const updated = computed(() => formatSessionDate(props.session?.updatedAt));
 const checks = computed(() =>
   props.session ? sessionChecks(props.session) : null,
 );
@@ -88,7 +90,7 @@ onUnmounted(() => {
   <header
     ref="header"
     aria-label="Session navigation"
-    class="sticky top-0 z-20 flex min-h-[61px] shrink-0 items-center gap-3 border-b border-border-soft bg-bg py-2.5 pr-4 pl-5"
+    class="@container sticky top-0 z-20 flex min-h-[61px] shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-soft bg-bg py-2.5 pr-4 pl-5"
   >
     <button
       type="button"
@@ -101,21 +103,41 @@ onUnmounted(() => {
       <SessionIcon name="menu" class="size-5" />
     </button>
     <template v-if="session || temporary">
-      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div
+        class="flex min-w-0 flex-1 flex-col gap-0.5 @max-[560px]:basis-[calc(100%-3.5rem)]"
+      >
         <div class="flex min-w-0 items-center gap-2">
           <h1
-            v-if="session || draftTitle"
-            :title="session?.title || draftTitle"
-            class="min-w-[40px] flex-[0_1_auto] truncate text-sm leading-[22px] font-semibold"
+            class="flex min-w-0 items-center gap-1.5 text-sm leading-[22px] font-semibold"
           >
-            {{ session?.title || draftTitle }}
+            <span
+              v-if="session || draftTitle"
+              :title="session?.title || draftTitle"
+              class="truncate"
+            >
+              {{ session?.title || draftTitle }}
+            </span>
+            <span
+              v-else
+              role="status"
+              class="file-placeholder h-4 w-44 max-w-[42%] rounded"
+            >
+              <span class="sr-only">Waiting for session title</span>
+            </span>
+            <span aria-hidden="true" class="text-muted">·</span>
+            <a
+              v-if="session"
+              :href="session.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              :aria-label="`Session #${session.number}`"
+              class="shrink-0 text-muted hover:text-primary hover:underline"
+              >#{{ session.number }}</a
+            >
+            <span v-else class="file-placeholder h-3 w-9 shrink-0 rounded"
+              ><span class="sr-only">Session number pending</span></span
+            >
           </h1>
-          <span
-            v-else
-            role="status"
-            class="file-placeholder h-4 w-44 max-w-[42%] rounded"
-            ><span class="sr-only">Waiting for session title</span></span
-          >
           <template v-if="temporary">
             <span class="sr-only">Session status and checks pending</span>
             <span
@@ -174,18 +196,14 @@ onUnmounted(() => {
             aria-hidden="true"
             class="file-placeholder h-3 w-20 rounded"
           />
-          <span aria-hidden="true" class="shrink-0">·</span>
-          <a
-            v-if="session"
-            :href="session.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="shrink-0 hover:text-primary hover:underline"
-            >Session #{{ session.number }}</a
-          >
-          <span v-else class="file-placeholder h-3 w-9 shrink-0 rounded"
-            ><span class="sr-only">Session number pending</span></span
-          >
+          <template v-if="session?.creatorUsername">
+            <span aria-hidden="true" class="shrink-0">·</span>
+            <span
+              :title="`@${session.creatorUsername}`"
+              class="max-w-[45%] shrink-0 truncate"
+              >@{{ session.creatorUsername }}</span
+            >
+          </template>
           <span aria-hidden="true" class="shrink-0">·</span>
           <span
             v-if="session"
@@ -224,6 +242,12 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
+      <time
+        v-if="updated"
+        :datetime="session.updatedAt"
+        class="order-last basis-full text-meta text-muted @min-[900px]:order-none @min-[900px]:basis-auto"
+        >Last updated {{ updated }}</time
+      >
       <div
         v-if="showViewSwitch && onMobileView"
         role="group"

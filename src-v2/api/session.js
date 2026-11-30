@@ -26,8 +26,9 @@ export function mapSession(context, data) {
   const repoPath = data.repo || context.repository.repo;
   const repo = repoPath.split("/").at(-1);
   const owner = repoPath.slice(0, -(repo.length + 1));
+  const branchUsername = /^session\/([^/]+)\/.+/.exec(branch ?? "")?.[1];
   const sessionBranch =
-    /^session\/[^/]+\/.+/.test(branch ?? "") &&
+    Boolean(branchUsername) &&
     branch !== context.repository.default_branch &&
     branch !== data.base_branch;
   const status =
@@ -45,6 +46,11 @@ export function mapSession(context, data) {
     url: data.html_url || data.pr_url,
     updatedAt: data.updated_at,
     author: data.author,
+    creatorUsername:
+      branchUsername ||
+      (typeof data.author === "string"
+        ? data.author
+        : data.author?.username || data.author?.login),
     status,
     prState: data.provider_state ?? data.state,
     branch,

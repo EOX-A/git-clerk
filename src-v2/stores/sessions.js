@@ -22,7 +22,7 @@ const useSessionsStore = defineStore("sessions-v2", () => {
   const loading = ref(false);
   const error = ref("");
   const pageInfo = ref(null);
-  const onlyMine = ref(true);
+  const onlyMine = ref(false);
   const statuses = ref(Object.keys(SESSION_STATUS));
   const sort = ref("recent");
   const group = ref("none");
@@ -42,9 +42,7 @@ const useSessionsStore = defineStore("sessions-v2", () => {
   );
   const statusCounts = computed(() => {
     const scoped = onlyMine.value
-      ? sessions.value.filter((session) =>
-          isMySession(session, gitStore.user),
-        )
+      ? sessions.value.filter((session) => isMySession(session, gitStore.user))
       : sessions.value;
     return Object.fromEntries(
       Object.keys(SESSION_STATUS).map((status) => [

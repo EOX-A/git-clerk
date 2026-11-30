@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import ChatIcon from "./ChatIcon.vue";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
+import { formatSessionDate } from "@/helpers/session-date.js";
 import { sessionChecks } from "@/helpers/session-checks.js";
 import { chatPullRequestUrl } from "@/helpers/chat-markdown.js";
 import { getChatConfig } from "@/helpers/chat-config.js";
@@ -15,15 +16,7 @@ const status = computed(() => SESSION_STATUS[sessionTag(props.session)]);
 const checks = computed(() => sessionChecks(props.session));
 const url = computed(() => chatPullRequestUrl(props.session));
 const readOnly = computed(() => !props.session.canEdit);
-const updated = computed(() => {
-  const date = new Date(props.session.updatedAt);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      });
-});
+const updated = computed(() => formatSessionDate(props.session.updatedAt));
 </script>
 
 <template>
