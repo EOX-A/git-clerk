@@ -1,11 +1,13 @@
 import { computed, onUnmounted, ref } from "vue";
+import { useRouter } from "vue-router";
+import { previewMediaType } from "./media-preview.js";
 import { fetchFileSchema, getFileContent, saveFile } from "@/api/index.js";
 import {
   fileConfiguration,
   formValue,
   initialFileMode,
   legacySession,
-  previewAddress,
+  filePreviewAddress,
 } from "./file-editor.js";
 import { validateFileMethod } from "@/methods/file-edit-view";
 import { applyPublishedFile, publishedFile } from "./file-publication.js";
@@ -17,6 +19,7 @@ export default function useFileDocuments(
   snackbar,
   publication = ref(null),
 ) {
+  const router = useRouter();
   const documents = ref({});
   const controllers = new Map();
   const dirtyPaths = computed(() =>
@@ -132,7 +135,13 @@ export default function useFileDocuments(
         }
       }
       if (!canUpdate()) return;
-      const preview = previewAddress(meta?.preview, window.location.href);
+      const mediaType = previewMediaType(path);
+      const preview = filePreviewAddress(
+        meta?.preview,
+        mediaType,
+        router.options.history.base,
+        window.location.href,
+      );
       Object.assign(doc, {
         ...file,
         text: file.text ?? "",
@@ -147,11 +156,12 @@ export default function useFileDocuments(
         saved: false,
         validation: [],
         meta,
+        mediaType,
         preview,
         schemaError,
         interfaces: config.interfaces,
         mode:
-          refreshing && (doc.mode !== "none" || preview)
+          refreshing && !file.unavailable && (doc.mode !== "none" || preview)
             ? doc.mode
             : initialFileMode(preview),
         history: [file.text ?? ""],

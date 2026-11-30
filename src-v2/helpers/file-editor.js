@@ -81,6 +81,13 @@ export function previewAddress(value, base) {
     return null;
   }
 }
+export function filePreviewAddress(configured, mediaType, appBase, pageUrl) {
+  if (configured) return previewAddress(configured, pageUrl);
+  return mediaType
+    ? new URL(`${appBase}/default-preview.html`, pageUrl).href
+    : null;
+}
+
 export function parseDiff(patch) {
   let oldLine = 0,
     newLine = 0;

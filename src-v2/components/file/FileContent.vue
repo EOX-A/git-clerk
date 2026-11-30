@@ -1,5 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent } from "vue";
+import { Base64 } from "js-base64";
 import { formValue, formText } from "@/helpers/file-editor.js";
 import FileIcon from "../file-browser/FileIcon.vue";
 import FileSource from "./FileSource.vue";
@@ -26,11 +27,29 @@ const dirty = computed(
 const readOnly = computed(
   () =>
     props.readOnly ||
+    Boolean(props.doc?.unavailable) ||
     !props.session?.canEdit ||
     props.changed?.status === "removed",
 );
+const mediaFile = computed(() => {
+  const doc = props.doc;
+  if (!doc?.mediaType || !doc.preview) return null;
+  const name = props.path.split("/").at(-1);
+  if (doc.mediaType === "image/svg+xml" && !doc.unavailable)
+    return new File([doc.text], name, { type: doc.mediaType });
+  if (doc.encoding !== "base64" || typeof doc.content !== "string") return null;
+  try {
+    return new File([Base64.toUint8Array(doc.content)], name, {
+      type: doc.mediaType,
+    });
+  } catch {
+    return null;
+  }
+});
 const previewValue = computed(() => {
   try {
+    if (props.doc.mediaType && !props.doc.meta?.output)
+      return { file: props.doc.text };
     return props.doc.meta && !props.doc.meta.generic
       ? formValue(props.doc.text, props.doc.meta)
       : { file: props.doc.text };
@@ -79,7 +98,7 @@ const tabKeyMethod = (event) => {
       {{ doc.error }}
       <button type="button" class="underline" @click="onRetry">Retry</button>
     </div>
-    <p v-else-if="doc.unavailable" class="p-6 text-ui text-muted">
+    <p v-else-if="doc.unavailable && !mediaFile" class="p-6 text-ui text-muted">
       {{ doc.unavailable }}
     </p>
     <template v-else>
@@ -194,6 +213,7 @@ const tabKeyMethod = (event) => {
             :path="path"
             :session="session"
             :value="previewValue"
+            :media-file="mediaFile"
             :dirty="dirty"
             :read-only="readOnly || doc.saving"
             :undo="doc.historyIndex > 0"

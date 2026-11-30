@@ -10,15 +10,16 @@ import {
   toRef,
   watch,
 } from "vue";
-import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router";
 import {
   fileRepositoryUrl,
   toggleFileMode,
   matchFileSchema,
   matchesFilePath,
-  previewAddress,
+  filePreviewAddress,
   formValue,
 } from "@/helpers/file-editor.js";
+import { previewMediaType } from "@/helpers/media-preview.js";
 import { getChatConfig } from "@/helpers/chat-config.js";
 import { FileContent, FileDialog, FileToolbar } from "@/components/file";
 import useFileDocuments from "@/helpers/use-file-documents.js";
@@ -49,6 +50,7 @@ const props = defineProps({
   onDirtyChange: { type: Function, required: true },
   onOperationChange: { type: Function, default: null },
 });
+const router = useRouter();
 const workspace = ref(null);
 const files = ref([]);
 const tabs = ref([]);
@@ -93,9 +95,19 @@ const draftDocument = computed(() => {
       : JSON.stringify(file?.content, null, 2)) ??
     "";
   const meta = file && matchFileSchema(file.path);
-  let preview = previewAddress(meta?.preview, window.location.href);
+  // In-memory drafts contain text; SVG is the supported text-based image.
+  const mediaType =
+    file && previewMediaType(file.path) === "image/svg+xml"
+      ? "image/svg+xml"
+      : null;
+  let preview = filePreviewAddress(
+    meta?.preview,
+    mediaType,
+    router.options.history.base,
+    window.location.href,
+  );
   if (file?.source !== undefined) preview = null;
-  if (preview && !meta.generic) {
+  if (preview && meta && !meta.generic && !mediaType) {
     try {
       formValue(text, meta);
     } catch {
@@ -107,6 +119,7 @@ const draftDocument = computed(() => {
     text,
     savedText: text,
     meta,
+    mediaType,
     preview,
     mode: preview ? "none" : "source",
     history: [],

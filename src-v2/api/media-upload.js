@@ -1,3 +1,4 @@
+import { previewMediaType } from "../helpers/media-preview.js";
 import { brokerAuthor } from "./git-broker.js";
 import { getMediaUploadConfig } from "../helpers/chat-config.js";
 
@@ -14,15 +15,7 @@ export function getMediaPreviewMap() {
 }
 
 const EXTENSION_MEDIA_TYPES = {
-  pdf: "application/pdf",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
   bmp: "image/bmp",
-  avif: "image/avif",
   txt: "text/plain",
   md: "text/markdown",
   csv: "text/csv",
@@ -33,6 +26,8 @@ export function resolveMediaType(file) {
   const explicit = String(file?.type || "").trim();
   if (explicit) return explicit;
   const name = String(file?.name || "");
+  const previewType = previewMediaType(name);
+  if (previewType) return previewType;
   const dotIndex = name.lastIndexOf(".");
   if (dotIndex > 0 && dotIndex < name.length - 1) {
     const ext = name.slice(dotIndex + 1).toLowerCase();

@@ -643,6 +643,11 @@ The comparison uses the saved text and an immutable revision from before the wri
 Session files open in tabs, with a Files/Changes drawer. Clicking either list
 opens a normal file. The file toolbar’s **More file actions** (⋮) menu contains
 **View changes** for the saved PR diff and **View file in repository** for the repository link.
+Images (PNG, JPEG, GIF, WebP, AVIF, SVG), PDFs, video (MP4, WebM), and audio
+(MP3, WAV, M4A, Ogg) open in the built-in `default-preview.html` viewer.
+PDF.js renders scrollable pages locally. The PDF toolbar shows the current page, total pages, and zoom controls.
+A matching `schemaMap` preview URL takes priority. Media previews receive the
+repository file as a browser `File` in the editor update message’s `mediaFile` field.
 Configured `schemaMap` previews use an iframe and the v1 postMessage contract.
 Preview opens by default when available. **Edit File** opens the editing pane.
 Use its **Editor** and **Source** tabs to switch views, or close the pane to return to the full preview.

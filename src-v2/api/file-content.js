@@ -1,4 +1,5 @@
 import { Base64 } from "js-base64";
+import { previewMediaType } from "../helpers/media-preview.js";
 import { brokerAuthor, publishGitBundle } from "./git-broker.js";
 
 export async function fileContent(context, session, path, signal) {
@@ -9,9 +10,12 @@ export async function fileContent(context, session, path, signal) {
     },
     signal,
   });
+  const mediaType = previewMediaType(path);
   let text = null;
   let unavailable = "";
-  if (data.encoding !== "base64" || data.size > 1024 * 1024) {
+  if (mediaType && mediaType !== "image/svg+xml") {
+    unavailable = "This media file cannot be edited as text.";
+  } else if (data.encoding !== "base64" || data.size > 1024 * 1024) {
     unavailable =
       "This file is too large to edit here. Open it in the repository.";
   } else {

@@ -16,6 +16,7 @@ const props = defineProps({
   path: { type: String, required: true },
   session: { type: Object, default: null },
   value: { required: true },
+  mediaFile: { type: File, default: null },
   readOnly: Boolean,
   dirty: Boolean,
   undo: Boolean,
@@ -37,6 +38,7 @@ const sendMethod = () => {
       undo: !props.readOnly && props.undo,
       redo: !props.readOnly && props.redo,
       readOnly: props.readOnly,
+      ...(props.mediaFile ? { mediaFile: props.mediaFile } : {}),
       mediaPreviews: getMediaPreviewMap(),
     },
     origin.value,
@@ -113,9 +115,13 @@ const messageMethod = (event) => {
   if (type === "SCHEMA_DATA_EDITOR_UNDO") props.onUndo?.();
   if (type === "SCHEMA_DATA_EDITOR_REDO") props.onRedo?.();
 };
-watch(() => [props.value, props.readOnly, props.undo, props.redo], sendMethod, {
-  deep: true,
-});
+watch(
+  () => [props.value, props.mediaFile, props.readOnly, props.undo, props.redo],
+  sendMethod,
+  {
+    deep: true,
+  },
+);
 onMounted(() => window.addEventListener("message", messageMethod));
 onBeforeUnmount(() =>
   frame.value?.contentDocument?.removeEventListener(
