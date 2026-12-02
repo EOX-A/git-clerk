@@ -28,7 +28,7 @@ const container = ref(null);
       :parser-options="chatMarkdownParser"
       :harden-options="chatMarkdownSecurity"
       :theme-element="() => container"
-      :style="{ '--muted': 'var(--surface)' }"
+      :style="{ '--muted': 'var(--gc-surface)' }"
       :enable-animate="false"
       :enable-caret="false"
       :previewers="false"
@@ -68,11 +68,12 @@ const container = ref(null);
   --popover: var(--elev);
   --popover-foreground: var(--text);
   --muted-foreground: var(--muted);
-  --secondary: var(--surface);
+  --secondary: var(--gc-surface);
   --secondary-foreground: var(--text);
   --accent: var(--hover);
   --accent-foreground: var(--text);
-  --primary-foreground: var(--on-primary);
+  --primary: var(--gc-primary);
+  --primary-foreground: var(--gc-on-primary);
 }
 .chat-markdown :deep(.stream-markdown) {
   font-size: inherit;
@@ -90,7 +91,7 @@ const container = ref(null);
   font-size: 12px;
 }
 .chat-markdown :deep(a) {
-  color: var(--primary);
+  color: var(--gc-primary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

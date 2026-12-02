@@ -8,7 +8,7 @@
 
 @theme inline {
   --color-bg: var(--bg);
-  --color-surface: var(--surface);
+  --color-surface: var(--gc-surface);
   --color-sidebar: var(--sidebar);
   --color-elev: var(--elev);
   --color-ws-nav: var(--ws-nav);
@@ -19,9 +19,9 @@
   --color-border: var(--border);
   --color-border-soft: var(--border-soft);
   --color-hover: var(--hover);
-  --color-scrim: var(--scrim);
-  --color-primary: var(--primary);
-  --color-on-primary: var(--on-primary);
+  --color-scrim: var(--gc-scrim);
+  --color-primary: var(--gc-primary);
+  --color-on-primary: var(--gc-on-primary);
   --color-tint: var(--tint);
   --color-blank: var(--blank);
   --color-draft: var(--draft);
@@ -71,7 +71,7 @@
   :root {
     color-scheme: only light;
     --bg: #fafbfc;
-    --surface: #f2f4f7;
+    --gc-surface: #f2f4f7;
     --sidebar: #eef2f6;
     --elev: #ffffff;
     --ws-nav: #eceff3;
@@ -82,9 +82,9 @@
     --border: #bfcad6;
     --border-soft: #e1e6ec;
     --hover: #e7ebf0;
-    --scrim: rgba(10, 24, 38, 0.45);
-    --primary: #004170;
-    --on-primary: #ffffff;
+    --gc-scrim: rgba(10, 24, 38, 0.45);
+    --gc-primary: #004170;
+    --gc-on-primary: #ffffff;
     --tint: #d9e6f2;
     --blank: #e0e9f3;
     --draft: #55677a;
@@ -108,7 +108,7 @@
   :root:has([data-gc="dark"]) {
     color-scheme: dark;
     --bg: #0f141a;
-    --surface: #151c24;
+    --gc-surface: #151c24;
     --sidebar: #151c24;
     --elev: #1a222b;
     --ws-nav: #11171e;
@@ -119,9 +119,9 @@
     --border: #3a4755;
     --border-soft: #26313c;
     --hover: #212c38;
-    --scrim: rgba(0, 0, 0, 0.55);
-    --primary: #9ecaff;
-    --on-primary: #003258;
+    --gc-scrim: rgba(0, 0, 0, 0.55);
+    --gc-primary: #9ecaff;
+    --gc-on-primary: #003258;
     --tint: #16304a;
     --blank: #1c2d40;
     --draft: #9aa8b6;
@@ -153,7 +153,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--gc-primary);
     outline-offset: 2px;
   }
 

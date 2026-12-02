@@ -217,7 +217,7 @@ onUnmounted(() => {
           :class="
             isRail
               ? 'justify-center hover:bg-hover'
-              : 'gap-2.5 px-2.5 bg-[color-mix(in_srgb,var(--primary)_4%,var(--hover))] hover:bg-[color-mix(in_srgb,var(--primary)_8%,var(--hover))] active:bg-[color-mix(in_srgb,var(--primary)_12%,var(--hover))]'
+              : 'gap-2.5 px-2.5 bg-[color-mix(in_srgb,var(--gc-primary)_4%,var(--hover))] hover:bg-[color-mix(in_srgb,var(--gc-primary)_8%,var(--hover))] active:bg-[color-mix(in_srgb,var(--gc-primary)_12%,var(--hover))]'
           "
           class="flex h-11 w-full items-center rounded-control text-ui font-medium workspace:h-[38px]"
           @click="newSessionMethod"

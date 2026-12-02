@@ -66,3 +66,13 @@ onUnmounted(() => form.value?.editor?.destroy());
     />
   </div>
 </template>
+
+<style scoped>
+/* The form uses EOX's token names inside its shadow root. */
+eox-jsonform {
+  --primary: var(--gc-primary);
+  --on-primary: var(--gc-on-primary);
+  --surface: var(--gc-surface);
+  --scrim: var(--gc-scrim);
+}
+</style>

@@ -85,7 +85,7 @@ watch(
         class="file-tab flex basis-[200px] items-center overflow-hidden border-r border-border-soft"
         :class="
           tab.id === activeId
-            ? 'active min-w-[104px] bg-elev text-text shadow-[inset_0_2px_0_var(--primary)]'
+            ? 'active min-w-[104px] bg-elev text-text shadow-[inset_0_2px_0_var(--gc-primary)]'
             : 'min-w-10 text-muted hover:bg-ws-hover'
         "
       >
