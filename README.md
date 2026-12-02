@@ -450,8 +450,8 @@ identity to the broker; v2 does not send provider credentials. For local develop
 configure repository access on the broker and run the updated version that exposes
 `GET /api/git/repo` and the remaining Git REST routes.
 
-The sidebar shows every PR returned by the broker, regardless of author or branch.
-Filter and sort changes fetch fresh pages. Selecting a session loads its current
+The sidebar defaults to My sessions. All sessions includes every PR returned by the broker.
+Opening the filter popup refreshes the list. Scope, status, and sort changes reuse the loaded sessions. Selecting a session loads its current
 branch, checks and review status. Session actions use the broker's rename, review
 submission, and close/delete routes. Collaborators can edit files and use AI chat in another user’s open session.
 Writes target the session branch and use the current collaborator’s author details.

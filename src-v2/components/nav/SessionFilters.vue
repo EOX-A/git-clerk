@@ -50,7 +50,7 @@ const toggleMethod = async () => {
   sessionsStore.loadSessions(false, true, true);
   await nextTick();
   positionPanelMethod();
-  panel.value?.querySelector("button")?.focus();
+  panel.value?.querySelector('input[name="session-scope"]:checked')?.focus();
 };
 
 const outsideMethod = (event) => {
@@ -148,39 +148,32 @@ onUnmounted(() => {
       aria-label="Filter and sort sessions"
       :style="position"
       :data-scrolling="isScrolling"
-      class="nav-scrollbar fixed z-50 flex max-h-[calc(100dvh-16px)] w-[332px] max-w-[calc(100vw-16px)] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border-soft bg-elev p-3 shadow-menu"
+      class="nav-scrollbar fixed z-50 flex max-h-[calc(100dvh-16px)] w-[332px] max-w-[calc(100vw-16px)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-elev p-4 shadow-menu"
       @scroll.passive="scrollMethod"
       @keydown.esc.stop.prevent="closeMethod(true)"
     >
       <fieldset>
-        <legend class="mb-1.5 text-meta font-semibold text-muted">Show</legend>
-        <div class="-mx-1.5 flex flex-col gap-px">
+        <legend class="mb-1.5 text-meta font-semibold text-muted">
+          Sessions
+        </legend>
+        <div class="flex flex-col gap-1">
           <label
             v-for="option in [
               { value: true, label: 'My sessions' },
               { value: false, label: 'All sessions' },
             ]"
             :key="String(option.value)"
-            class="relative cursor-pointer"
+            class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-1 text-ui hover:bg-hover workspace:min-h-8"
           >
             <input
               type="radio"
               name="session-scope"
               :value="String(option.value)"
               :checked="onlyMine === option.value"
-              class="peer sr-only"
+              class="size-4 shrink-0 accent-primary"
               @change="sessionsStore.setOnlyMine(option.value)"
             />
-            <span
-              class="flex h-11 items-center gap-2 rounded-[7px] px-2 text-[12.5px] hover:bg-hover peer-checked:bg-hover peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary workspace:h-[30px]"
-            >
-              <span class="flex-1">{{ option.label }}</span>
-              <NavIcon
-                v-if="onlyMine === option.value"
-                name="check"
-                class="size-[15px] text-primary"
-              />
-            </span>
+            <span>{{ option.label }}</span>
           </label>
         </div>
       </fieldset>
@@ -195,34 +188,39 @@ onUnmounted(() => {
         <div
           role="group"
           aria-labelledby="session-status-label"
-          class="grid grid-cols-2 gap-1.5"
+          class="flex flex-wrap gap-1.5"
         >
           <button
             v-for="(status, value) in SESSION_STATUS"
             :key="value"
             type="button"
             :aria-label="status.label"
+            :aria-describedby="allLoaded ? `status-count-${value}` : undefined"
             :aria-pressed="statuses.includes(value)"
             :class="
               statuses.includes(value)
-                ? 'bg-hover font-semibold text-text'
-                : 'font-medium text-muted'
+                ? 'border-primary bg-tint text-text'
+                : 'border-border bg-elev text-text'
             "
-            class="flex h-11 min-w-0 items-center gap-1.5 rounded-2xl pr-1.5 pl-2.5 text-[12.5px] hover:bg-hover workspace:h-8"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-ui hover:border-primary workspace:min-h-8"
             @click="sessionsStore.toggleStatus(value)"
           >
             <NavIcon
               :name="status.icon"
-              :class="statuses.includes(value) ? status.color : 'text-muted'"
+              :class="status.color"
               class="size-3.5 shrink-0"
             />
-            <span class="flex-1 text-left whitespace-nowrap">{{
-              status.label
-            }}</span>
+            <span class="whitespace-nowrap">{{ status.label }}</span>
             <span
-              :class="statuses.includes(value) ? 'bg-elev' : ''"
-              class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums"
-              >{{ allLoaded ? statusCounts[value] : "…" }}</span
+              v-if="loading && !allLoaded"
+              aria-hidden="true"
+              class="file-placeholder h-3 w-[2ch] shrink-0 rounded"
+            />
+            <span
+              v-else
+              :id="`status-count-${value}`"
+              class="min-w-[2ch] text-center font-semibold tabular-nums"
+              >{{ allLoaded ? statusCounts[value] : "—" }}</span
             >
           </button>
         </div>
@@ -232,30 +230,21 @@ onUnmounted(() => {
         <legend class="mb-1.5 text-meta font-semibold text-muted">
           Sort by
         </legend>
-        <div class="-mx-1.5 flex flex-col gap-px">
+        <div class="flex flex-col gap-1">
           <label
             v-for="option in SESSION_SORT_OPTIONS"
             :key="option.value"
-            class="relative cursor-pointer"
+            class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-1 text-ui hover:bg-hover workspace:min-h-8"
           >
             <input
               type="radio"
               name="session-sort"
               :value="option.value"
               :checked="sort === option.value"
-              class="peer sr-only"
+              class="size-4 shrink-0 accent-primary"
               @change="sessionsStore.setSort(option.value)"
             />
-            <span
-              class="flex h-11 items-center gap-2 rounded-[7px] px-2 text-[12.5px] hover:bg-hover peer-checked:bg-hover peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary workspace:h-[30px]"
-            >
-              <span class="flex-1">{{ option.label }}</span>
-              <NavIcon
-                v-if="sort === option.value"
-                name="check"
-                class="size-[15px] text-primary"
-              />
-            </span>
+            <span>{{ option.label }}</span>
           </label>
         </div>
       </fieldset>

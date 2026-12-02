@@ -10,6 +10,7 @@ import useGitStore from "@/stores/git.js";
 import sessionError from "@/helpers/session-error.js";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
 import {
+  DEFAULT_SESSION_SORT,
   filterSessions,
   groupSessions,
   isMySession,
@@ -22,9 +23,9 @@ const useSessionsStore = defineStore("sessions-v2", () => {
   const loading = ref(false);
   const error = ref("");
   const pageInfo = ref(null);
-  const onlyMine = ref(false);
-  const statuses = ref(Object.keys(SESSION_STATUS));
-  const sort = ref("recent");
+  const onlyMine = ref(true);
+  const statuses = ref([]);
+  const sort = ref(DEFAULT_SESSION_SORT);
   const group = ref("none");
   const collapsedGroups = ref(new Set());
   const filterSummary = computed(() =>
@@ -143,7 +144,7 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     const next = Boolean(value);
     if (onlyMine.value === next) return;
     onlyMine.value = next;
-    return loadSessions(true, true);
+    return loadSessions(false, true);
   }
 
   function toggleOnlyMine() {
@@ -154,13 +155,13 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     statuses.value = statuses.value.includes(status)
       ? statuses.value.filter((value) => value !== status)
       : [...statuses.value, status];
-    return loadSessions(true, true);
+    return loadSessions(false, true);
   }
 
   function setSort(value) {
     if (sort.value === value) return;
     sort.value = value;
-    return loadSessions(true, true);
+    return loadSessions(false, true);
   }
 
   function setGroup(value) {
@@ -169,14 +170,11 @@ const useSessionsStore = defineStore("sessions-v2", () => {
   }
 
   function clearFilters() {
-    const refresh =
-      statuses.value.length !== Object.keys(SESSION_STATUS).length ||
-      sort.value !== "recent";
-    statuses.value = Object.keys(SESSION_STATUS);
-    sort.value = "recent";
+    statuses.value = [];
+    sort.value = DEFAULT_SESSION_SORT;
     group.value = "none";
     collapsedGroups.value = new Set();
-    if (refresh) return loadSessions(true, true);
+    return loadSessions(false, true);
   }
 
   function toggleGroup(id) {

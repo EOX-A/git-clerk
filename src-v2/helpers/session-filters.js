@@ -1,6 +1,8 @@
 import { brokerBranchPrefix } from "../api/git-broker.js";
 import { SESSION_STATUS, sessionTag } from "./session-status.js";
 
+export const DEFAULT_SESSION_SORT = "pr";
+
 export const SESSION_SORT_OPTIONS = [
   { value: "recent", label: "Recent activity" },
   { value: "pr", label: "Session number" },
@@ -62,7 +64,7 @@ export function filterSessions(
   return sessions
     .filter(
       (session) =>
-        statuses.includes(sessionTag(session)) &&
+        (!statuses.length || statuses.includes(sessionTag(session))) &&
         (!onlyMine || isMySession(session, user)),
     )
     .sort(compare[sort]);
@@ -90,17 +92,15 @@ export function groupSessions(sessions, group) {
 
 export function sessionFilterSummary(statuses, sort, group) {
   const parts = [];
-  if (statuses.length < Object.keys(SESSION_STATUS).length) {
+  if (statuses.length) {
     parts.push(
-      statuses.length
-        ? Object.keys(SESSION_STATUS)
-            .filter((status) => statuses.includes(status))
-            .map((status) => SESSION_STATUS[status].label)
-            .join(", ")
-        : "No statuses",
+      Object.keys(SESSION_STATUS)
+        .filter((status) => statuses.includes(status))
+        .map((status) => SESSION_STATUS[status].label)
+        .join(", "),
     );
   }
-  if (sort !== "recent")
+  if (sort !== DEFAULT_SESSION_SORT)
     parts.push(
       `By ${SESSION_SORT_OPTIONS.find((option) => option.value === sort).label.toLowerCase()}`,
     );
