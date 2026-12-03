@@ -62,12 +62,10 @@ const newSessionMethod = async () => {
   document.getElementById("workspace")?.focus();
 };
 
-const selectSessionMethod = async (session) => {
+const selectItemMethod = async (destination) => {
   closeAccountMethod();
-  await router.push({
-    name: "session",
-    params: { sessionNumber: session.number },
-  });
+  const failure = await router.push(destination);
+  if (failure) return;
   if (props.mobileOpen) await props.closeSidebar();
   document.getElementById("workspace")?.focus();
 };
@@ -230,7 +228,19 @@ onUnmounted(() => {
       <template v-if="!isRail">
         <div class="mt-2.5 mb-0.5 border-t border-border-soft"></div>
         <SessionFilters :visible="!isNarrow || mobileOpen" />
-        <SessionList :on-select-session="selectSessionMethod" />
+        <SessionList
+          :on-select-session="
+            (session) =>
+              selectItemMethod({
+                name: 'session',
+                params: { sessionNumber: session.number },
+              })
+          "
+          :on-select-draft="
+            (draft) =>
+              selectItemMethod({ name: 'new-session', query: { draft } })
+          "
+        />
       </template>
       <div v-else class="flex-1"></div>
 

@@ -1,18 +1,24 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
+import useChatStore from "@/stores/chat.js";
 import useSessionsStore from "@/stores/sessions.js";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
 import NavIcon from "@/components/nav/NavIcon.vue";
+import SessionActivity from "./SessionActivity.vue";
 import SessionListPlaceholder from "@/components/nav/SessionListPlaceholder.vue";
 import { SessionActionDialog, SessionOptions } from "@/components/session";
 import useScrollbar from "@/helpers/use-scrollbar.js";
 
-defineProps({ onSelectSession: { type: Function, required: true } });
+defineProps({
+  onSelectDraft: { type: Function, required: true },
+  onSelectSession: { type: Function, required: true },
+});
 
 const route = useRoute();
 const { isScrolling, scrollMethod } = useScrollbar();
+const chatStore = useChatStore();
 const sessionsStore = useSessionsStore();
 const {
   sessions,
@@ -24,8 +30,22 @@ const {
   allLoaded,
   loading,
   error,
-  pageInfo,
 } = storeToRefs(sessionsStore);
+// Keep active work reachable even when a filter or collapsed group hides its row.
+const hiddenActiveSessions = computed(() => {
+  const displayed = new Set(
+    sessionGroups.value
+      .filter(
+        (item) => group.value === "none" || !collapsedGroups.value.has(item.id),
+      )
+      .flatMap((item) => item.sessions.map(({ number }) => number)),
+  );
+  return sessions.value.filter(({ number }) => {
+    if (displayed.has(number)) return false;
+    const { running, unsaved } = chatStore.sessionActivity(number);
+    return running || unsaved;
+  });
+});
 const actionSession = ref(null);
 const action = ref("");
 
@@ -59,8 +79,63 @@ const updatedSessionMethod = async () => {
     :data-scrolling="isScrolling"
     @scroll.passive="scrollMethod"
   >
+    <button
+      v-for="draft in chatStore.temporarySessions"
+      :key="draft.id"
+      :data-running="draft.conversation.state.busy"
+      type="button"
+      :aria-current="route.query.draft === draft.id ? 'page' : undefined"
+      :class="
+        route.query.draft === draft.id
+          ? 'bg-elev shadow-selected'
+          : 'hover:bg-hover'
+      "
+      class="flex min-h-11 w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left"
+      @click="onSelectDraft(draft.id)"
+    >
+      <NavIcon name="pr-draft" class="mt-0.5 size-4 text-muted" />
+      <span class="min-w-0 flex-1">
+        <span
+          class="block truncate text-ui font-medium"
+          :title="draft.prompt"
+          >{{
+            draft.conversation.state.draftIdentity?.title || draft.prompt
+          }}</span
+        >
+        <span class="block text-meta text-muted">Temporary session</span>
+        <SessionActivity
+          :running="draft.conversation.state.busy"
+          :unsaved="chatStore.hasUnsavedFiles(draft.conversation.state)"
+        />
+      </span>
+    </button>
+    <button
+      v-for="session in hiddenActiveSessions"
+      :key="session.number"
+      :data-running="chatStore.sessionActivity(session.number).running"
+      type="button"
+      class="block min-h-11 w-full rounded-lg px-2.5 py-2 text-left hover:bg-hover"
+      :aria-current="
+        Number(route.params.sessionNumber) === session.number
+          ? 'page'
+          : undefined
+      "
+      @click="onSelectSession(session)"
+    >
+      <span class="block truncate text-ui"
+        >#{{ session.number }} · {{ session.title }}</span
+      >
+      <SessionActivity v-bind="chatStore.sessionActivity(session.number)" />
+    </button>
     <p
-      v-if="!loading && !error && !visibleSessions.length"
+      v-if="
+        !chatStore.temporarySessions.length &&
+        !hiddenActiveSessions.length &&
+        allLoaded &&
+        !loading &&
+        !error &&
+        !visibleSessions.length
+      "
       class="px-2.5 py-3.5 text-ui text-muted"
     >
       {{
@@ -102,7 +177,8 @@ const updatedSessionMethod = async () => {
         >
           <button
             type="button"
-            :aria-label="`${session.title}, Session #${session.number}${session.creatorUsername ? `, @${session.creatorUsername}` : ''}, ${SESSION_STATUS[sessionTag(session)].label}`"
+            :data-running="chatStore.sessionActivity(session.number).running"
+            :aria-label="`${session.title}, Session #${session.number}${session.creatorUsername ? `, @${session.creatorUsername}` : ''}, ${SESSION_STATUS[sessionTag(session)].label}${chatStore.sessionActivity(session.number).running ? ', Running' : ''}${chatStore.sessionActivity(session.number).unsaved ? ', Unsaved files' : ''}`"
             :aria-current="
               Number(route.params.sessionNumber) === session.number
                 ? 'page'
@@ -132,6 +208,9 @@ const updatedSessionMethod = async () => {
                   · {{ SESSION_STATUS[sessionTag(session)].label }}</template
                 >
               </span>
+              <SessionActivity
+                v-bind="chatStore.sessionActivity(session.number)"
+              />
             </span>
           </button>
           <div class="absolute top-2.5 right-1.5">
@@ -173,14 +252,30 @@ const updatedSessionMethod = async () => {
         Retry
       </button>
     </div>
-    <button
-      v-else-if="!loading && pageInfo?.hasNextPage"
-      type="button"
-      :disabled="loading"
-      class="mt-2 min-h-9 w-full rounded-lg px-2 text-ui text-primary hover:bg-hover disabled:opacity-50"
-      @click="sessionsStore.loadSessions()"
-    >
-      Load more sessions
-    </button>
   </div>
 </template>
+
+<style scoped>
+button[data-running="true"] {
+  position: relative;
+}
+button[data-running="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--gc-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  button[data-running="true"]::before {
+    animation: session-activity-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes session-activity-pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+}
+</style>

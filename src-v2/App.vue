@@ -43,7 +43,7 @@ provide("session-sidebar", {
 
 onMounted(() => {
   systemScheme.addEventListener("change", updateSystemScheme);
-  useSessionsStore().loadSessions(false, true);
+  useSessionsStore().loadSessions();
 });
 onUnmounted(() =>
   systemScheme.removeEventListener("change", updateSystemScheme),

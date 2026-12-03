@@ -17,6 +17,7 @@ const {
   filtersActive,
   statusCounts,
   allLoaded,
+  pageInfo,
   loading,
   error,
 } = storeToRefs(sessionsStore);
@@ -46,8 +47,6 @@ const closeMethod = (restoreFocus = false) => {
 const toggleMethod = async () => {
   if (open.value) return closeMethod(true);
   open.value = true;
-  // Counts and sorting include fresh sessions from every broker page.
-  sessionsStore.loadSessions(false, true, true);
   await nextTick();
   positionPanelMethod();
   panel.value?.querySelector('input[name="session-scope"]:checked')?.focus();
@@ -76,9 +75,6 @@ watch(
 );
 
 onMounted(() => {
-  if (!allLoaded.value && !loading.value) {
-    sessionsStore.loadSessions(false, true);
-  }
   document.addEventListener("pointerdown", outsideMethod);
   window.addEventListener("resize", positionPanelMethod);
   resizeObserver = new ResizeObserver(positionPanelMethod);
@@ -195,7 +191,7 @@ onUnmounted(() => {
             :key="value"
             type="button"
             :aria-label="status.label"
-            :aria-describedby="allLoaded ? `status-count-${value}` : undefined"
+            :aria-describedby="pageInfo ? `status-count-${value}` : undefined"
             :aria-pressed="statuses.includes(value)"
             :class="
               statuses.includes(value)
@@ -212,7 +208,7 @@ onUnmounted(() => {
             />
             <span class="whitespace-nowrap">{{ status.label }}</span>
             <span
-              v-if="loading && !allLoaded"
+              v-if="loading && !pageInfo"
               aria-hidden="true"
               class="file-placeholder h-3 w-[2ch] shrink-0 rounded"
             />
@@ -220,7 +216,7 @@ onUnmounted(() => {
               v-else
               :id="`status-count-${value}`"
               class="min-w-[2ch] text-center font-semibold tabular-nums"
-              >{{ allLoaded ? statusCounts[value] : "—" }}</span
+              >{{ pageInfo ? statusCounts[value] : "—" }}</span
             >
           </button>
         </div>
@@ -252,11 +248,11 @@ onUnmounted(() => {
       <!-- Grouping is deferred until organization support is available. -->
       <p v-if="!allLoaded" role="status" class="text-meta text-muted">
         {{
-          loading
-            ? "Loading all sessions for filtering…"
-            : error
-              ? "Could not load all sessions. Retry in the list below."
-              : "Session counts are not available yet."
+          error
+            ? "Could not load more sessions. Retry in the session list."
+            : pageInfo
+              ? "Counts and sorting reflect the sessions loaded so far."
+              : "Loading session counts…"
         }}
       </p>
     </div>

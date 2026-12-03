@@ -9,6 +9,7 @@ import {
   watch,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import useFileWorkspaces from "@/stores/file-workspaces.js";
 import useSessionsStore from "@/stores/sessions.js";
 import sessionError from "@/helpers/session-error.js";
 import useChatLayout from "@/helpers/use-chat-layout.js";
@@ -33,7 +34,10 @@ const workspaceKey = ref(0);
 const sessionsStore = useSessionsStore();
 const session = ref(null);
 const error = ref("");
-const hasUnsaved = ref(false);
+const workspaces = useFileWorkspaces();
+const hasUnsaved = computed(() =>
+  workspaces.hasEdits(route.params.sessionNumber),
+);
 const fileOperationPending = ref(false);
 
 const fileWorkspaceRef = ref(null);
@@ -78,11 +82,7 @@ watch(narrow, (isNarrow) => {
   if (isNarrow && collapsed.value) mobileView.value = "files";
 });
 const chatStore = useChatStore();
-const conversation = shallowRef(
-  chatStore.getConversation(
-    newSession.value ? "new" : Number(route.params.sessionNumber),
-  ),
-);
+const conversation = shallowRef(chatStore.createConversation());
 const chat = computed(() => conversation.value.state);
 const starter = computed(
   () => newSession.value && !chat.value.busy && !chat.value.messages.length,
@@ -111,6 +111,13 @@ const sendMethod = (payload) => {
   if (blockedReason.value || (!newSession.value && !session.value?.canEdit))
     return false;
   const accepted = conversation.value.sendMethod(payload, session.value);
+  if (accepted && newSession.value && !route.query.draft) {
+    const draft = chatStore.registerDraft(conversation.value, payload.text);
+    void router.replace({
+      name: "new-session",
+      query: { ...route.query, draft },
+    });
+  }
   if (accepted && newSession.value && narrow.value) {
     collapsed.value = true;
     mobileView.value = "files";
@@ -122,11 +129,12 @@ const retryChatMethod = () => {
     conversation.value.retryMethod();
 };
 const openPublishedMethod = async () => {
-  const number = chat.value.publication?.session.number;
-  if (!number || chat.value.busy) return;
+  const source = chat.value;
+  const number = source.publication?.session.number;
+  if (!number) return;
   try {
     if (
-      !(await router.push({
+      !(await router.replace({
         name: "session",
         params: { sessionNumber: number },
       }))
@@ -135,7 +143,7 @@ const openPublishedMethod = async () => {
   } catch {
     // Keep the preview visible if navigation fails after a successful save.
   }
-  chat.value.error = "The files were saved. Open the session to continue.";
+  source.error = "The files were saved. Open the session to continue.";
 };
 watch(
   () => [chat.value.completed, chat.value.busy],
@@ -165,7 +173,7 @@ watch(
   },
 );
 const chatUnloadMethod = (event) => {
-  if (chatStore.hasSavingConversation()) {
+  if (chatStore.hasUnfinishedWork()) {
     event.preventDefault();
     event.returnValue = "";
   }
@@ -227,13 +235,30 @@ watch(
     () => route.params.sessionNumber,
     () => chatStore.scopeMethod(),
     () => chatStore.newSessionRevision,
+    () => route.query.draft,
   ],
-  async ([number], [previousNumber, previousScope] = []) => {
+  async ([number, , , draftId], [previousNumber, previousScope] = []) => {
     const previous = conversation.value;
-    conversation.value = chatStore.getConversation(
-      number ? Number(number) : "new",
-    );
+    const draft = !number && draftId ? chatStore.findDraft(draftId) : null;
+    if (!number && draftId && !draft) {
+      // Temporary chats belong to this tab. A stale link opens a fresh composer.
+      void router.replace({ name: "new-session" });
+      return;
+    }
+    const savedNumber = draft?.conversation.state.publication?.session.number;
+    if (savedNumber) {
+      // History may still contain the local draft URL after a background save.
+      void router.replace({
+        name: "session",
+        params: { sessionNumber: savedNumber },
+      });
+      return;
+    }
+    conversation.value = number
+      ? chatStore.getConversation(Number(number))
+      : draft?.conversation || chatStore.createConversation();
     const published = conversation.value.state.publication?.session;
+    if (draft && previous === conversation.value) return;
     if (
       previousScope &&
       !previousNumber &&
@@ -259,7 +284,6 @@ watch(
       number && router.options.history.state.manualSession,
     );
     if (collapsed.value) mobileView.value = "files";
-    hasUnsaved.value = false;
     fileOperationPending.value = false;
     session.value = null;
     error.value = "";
@@ -469,7 +493,6 @@ onUnmounted(() => {
           :publication="chat.publication"
           :on-reveal="() => (mobileView = 'files')"
           :on-saved="refreshSessionMethod"
-          :on-dirty-change="(value) => (hasUnsaved = value)"
           :on-operation-change="(value) => (fileOperationPending = value)"
         />
       </div>

@@ -1,7 +1,8 @@
 import { defineStore } from "pinia";
-import { ref, shallowReactive } from "vue";
+import { computed, ref, shallowReactive } from "vue";
 import { useRouter } from "vue-router";
 import useSessionsStore from "./sessions.js";
+import useFileWorkspaces from "./file-workspaces.js";
 import useGitStore from "./git.js";
 import {
   createChatDraftSession,
@@ -18,11 +19,13 @@ import { chatPrTitle } from "@/helpers/chat-output.js";
 import { brokerGitUsername } from "@/api/git-broker.js";
 
 export default defineStore("chat-v2", () => {
-  const conversations = shallowReactive({});
+  const conversations = shallowReactive(new Map());
+  const drafts = shallowReactive(new Map());
+  const workspaces = useFileWorkspaces();
   const router = useRouter();
   const newSessionRevision = ref(0);
   const sessions = useSessionsStore();
-  const scopeMethod = () => {
+  const scopeKey = computed(() => {
     const { config } = useGitStore();
     const identity = [
       config.user.username,
@@ -31,53 +34,90 @@ export default defineStore("chat-v2", () => {
       config.repo,
     ].join(":");
     return `${chatScopeKey()}:${identity}`;
-  };
-  const getConversation = (number = "new") => {
+  });
+  const scopeMethod = () => scopeKey.value;
+  const createConversation = () => {
     const scope = scopeMethod();
-    const key = `${scope}:${number}`;
-    if (!conversations[key]) {
-      const chatConfig = getChatConfig();
-      const conversation = createChatConversation({
-        connect: sessions.ensureConnected,
-        generate: streamChat,
-        loadDraft: readSessionDraft,
-        prepare: prepareChatDraft,
-        publish: publishChatDraft,
-        uploadMedia: uploadSessionMedia,
-        generateTitle: generateSessionTitle,
-        createDraft: (identity, attempt, onProgress) => {
-          const username = brokerGitUsername(useGitStore().context);
-          return createChatDraftSession(
-            {
-              title: chatPrTitle(
-                chatConfig.publishing.prTitle,
-                identity,
-                username,
-              ),
-              branchTitle: identity.title,
-              body: chatConfig.publishing.prBody,
-            },
-            attempt,
-            onProgress,
-          );
-        },
-        onSaved: (session) => {
-          sessions.rememberSession(session);
-          conversations[`${scope}:${session.number}`] = conversation;
-          if (conversations[`${scope}:new`] === conversation)
-            delete conversations[`${scope}:new`];
-        },
-      });
-      conversations[key] = conversation;
-    }
-    return conversations[key];
+    const chatConfig = getChatConfig();
+    const conversation = createChatConversation({
+      connect: sessions.ensureConnected,
+      generate: streamChat,
+      loadDraft: readSessionDraft,
+      prepare: prepareChatDraft,
+      publish: publishChatDraft,
+      uploadMedia: uploadSessionMedia,
+      generateTitle: generateSessionTitle,
+      createDraft: (identity, attempt, onProgress) => {
+        const username = brokerGitUsername(useGitStore().context);
+        return createChatDraftSession(
+          {
+            title: chatPrTitle(
+              chatConfig.publishing.prTitle,
+              identity,
+              username,
+            ),
+            branchTitle: identity.title,
+            body: chatConfig.publishing.prBody,
+          },
+          attempt,
+          onProgress,
+        );
+      },
+      onSaved: (session) => {
+        if (scope === scopeMethod()) sessions.rememberSession(session);
+        conversations.set(`${scope}:${session.number}`, conversation);
+      },
+    });
+    return conversation;
+  };
+  const getConversation = (number) => {
+    const key = `${scopeMethod()}:${number}`;
+    if (!conversations.has(key)) conversations.set(key, createConversation());
+    return conversations.get(key);
+  };
+  const registerDraft = (conversation, prompt) => {
+    const id = crypto.randomUUID();
+    const scope = scopeMethod();
+    drafts.set(`${scope}:${id}`, {
+      scope,
+      id,
+      prompt: prompt.trim(),
+      conversation,
+    });
+    return id;
+  };
+  const findDraft = (id) => drafts.get(`${scopeMethod()}:${id}`);
+  const temporarySessions = computed(() =>
+    Array.from(drafts.values())
+      .reverse()
+      .filter(
+        (draft) =>
+          draft.scope === scopeMethod() &&
+          !draft.conversation.state.publication,
+      ),
+  );
+  const hasUnsavedFiles = (state) => {
+    if (state?.pending) return true;
+    const message = state?.messages.at(-1);
+    return Boolean(
+      state?.busy &&
+      message?.fileStage === "generating" &&
+      message.files?.length,
+    );
+  };
+  const sessionActivity = (number) => {
+    const key = `${scopeMethod()}:${number}`;
+    const state = conversations.get(key)?.state;
+    return {
+      running: Boolean(state?.busy),
+      unsaved: workspaces.hasEdits(number) || hasUnsavedFiles(state),
+    };
   };
   const startNewSession = async () => {
     const destination = { name: "new-session" };
     const samePage =
       router.currentRoute.value.fullPath ===
       router.resolve(destination).fullPath;
-    // Run the normal navigation guards even when the temporary workspace is already at "/".
     const failure = await router.push({
       ...destination,
       force: true,
@@ -85,31 +125,26 @@ export default defineStore("chat-v2", () => {
     });
     if (failure) return false;
 
-    const key = `${scopeMethod()}:new`;
-    const temporary = conversations[key];
-    if (
-      !samePage &&
-      temporary &&
-      (temporary.state.busy ||
-        temporary.state.pending ||
-        temporary.state.messages.length)
-    ) {
-      return true;
-    }
-    if (temporary && !temporary.cancelMethod()) return false;
-    delete conversations[key];
-    newSessionRevision.value++;
+    if (samePage) newSessionRevision.value++;
     return true;
   };
-  const hasSavingConversation = () =>
-    Object.values(conversations).some(
-      (conversation) => conversation.state.phase === "saving",
+  const hasUnfinishedWork = () =>
+    workspaces.hasAnyEdits ||
+    temporarySessions.value.length > 0 ||
+    Array.from(conversations.values()).some(
+      ({ state }) => state.busy || state.pending,
     );
   return {
     getConversation,
+    createConversation,
+    registerDraft,
+    findDraft,
+    temporarySessions,
+    sessionActivity,
+    hasUnsavedFiles,
+    hasUnfinishedWork,
     scopeMethod,
     startNewSession,
-    hasSavingConversation,
     newSessionRevision,
   };
 });

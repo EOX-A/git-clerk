@@ -54,7 +54,6 @@ const useSessionsStore = defineStore("sessions-v2", () => {
   });
   const allLoaded = computed(() => pageInfo.value?.hasNextPage === false);
   let connecting = null;
-  let loadAllRequested = false;
   let requestID = 0;
   let listController = null;
 
@@ -68,24 +67,13 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     await connecting;
   }
 
-  async function loadSessions(
-    reset = false,
-    all = filtersActive.value,
-    refresh = false,
-  ) {
+  async function loadSessions(reset = false) {
     if (reset) {
       listController?.abort();
-      loadAllRequested = all;
       sessions.value = [];
       pageInfo.value = null;
-    } else {
-      // Opening the popover can extend the current request or refresh all pages.
-      loadAllRequested ||= all;
-      if (loading.value) return;
-      if (allLoaded.value && !refresh) {
-        loadAllRequested = false;
-        return;
-      }
+    } else if (loading.value || allLoaded.value) {
+      return;
     }
     const currentRequest = ++requestID;
     const controller = new AbortController();
@@ -95,41 +83,22 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     try {
       await ensureConnected();
       if (currentRequest !== requestID) return;
-      if (refresh) {
-        let cursor = null;
-        let nextPageInfo = null;
-        const fresh = [];
-        do {
-          const result = await getSessionsList(cursor, controller.signal);
-          if (currentRequest !== requestID) return;
-          fresh.push(...result.data);
-          nextPageInfo = result.pageInfo;
-          cursor = result.pageInfo.endCursor;
-        } while (nextPageInfo.hasNextPage);
+      do {
+        const result = await getSessionsList(
+          pageInfo.value?.endCursor ?? null,
+          controller.signal,
+        );
+        if (currentRequest !== requestID) return;
         sessions.value = [
-          ...new Map(fresh.map((session) => [session.id, session])).values(),
+          ...new Map(
+            [...sessions.value, ...result.data].map((session) => [
+              session.id,
+              session,
+            ]),
+          ).values(),
         ];
-        pageInfo.value = nextPageInfo;
-      } else {
-        do {
-          const result = await getSessionsList(
-            pageInfo.value?.endCursor ?? null,
-            controller.signal,
-          );
-          // Aborted or delayed responses must not replace the latest selection.
-          if (currentRequest !== requestID) return;
-          sessions.value = [
-            ...new Map(
-              [...sessions.value, ...result.data].map((session) => [
-                session.id,
-                session,
-              ]),
-            ).values(),
-          ];
-          pageInfo.value = result.pageInfo;
-        } while (loadAllRequested && pageInfo.value.hasNextPage);
-      }
-      loadAllRequested = false;
+        pageInfo.value = result.pageInfo;
+      } while (pageInfo.value.hasNextPage);
     } catch (cause) {
       if (currentRequest === requestID) error.value = sessionError(cause);
     } finally {
@@ -144,7 +113,6 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     const next = Boolean(value);
     if (onlyMine.value === next) return;
     onlyMine.value = next;
-    return loadSessions(false, true);
   }
 
   function toggleOnlyMine() {
@@ -155,18 +123,15 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     statuses.value = statuses.value.includes(status)
       ? statuses.value.filter((value) => value !== status)
       : [...statuses.value, status];
-    return loadSessions(false, true);
   }
 
   function setSort(value) {
     if (sort.value === value) return;
     sort.value = value;
-    return loadSessions(false, true);
   }
 
   function setGroup(value) {
     group.value = value;
-    loadSessions(false, true);
   }
 
   function clearFilters() {
@@ -174,7 +139,6 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     sort.value = DEFAULT_SESSION_SORT;
     group.value = "none";
     collapsedGroups.value = new Set();
-    return loadSessions(false, true);
   }
 
   function toggleGroup(id) {
@@ -201,15 +165,12 @@ const useSessionsStore = defineStore("sessions-v2", () => {
     listController?.abort();
     listController = null;
     loading.value = false;
-    loadAllRequested = false;
-    if (pageInfo.value?.hasNextPage !== false) {
-      pageInfo.value = null;
-    }
     error.value = "";
     sessions.value = [
       session,
       ...sessions.value.filter((item) => item.number !== session.number),
     ];
+    if (!allLoaded.value) void loadSessions();
     return session;
   }
 

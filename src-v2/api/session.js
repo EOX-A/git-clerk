@@ -88,7 +88,7 @@ export function mapSession(context, data) {
 
 export async function sessionsList(context, after = null, signal) {
   const page = after ?? 1;
-  const perPage = 20;
+  const perPage = 100;
   const result = await context.request("/pulls", {
     query: { state: "all", page, per_page: perPage },
     signal,

@@ -451,7 +451,7 @@ configure repository access on the broker and run the updated version that expos
 `GET /api/git/repo` and the remaining Git REST routes.
 
 The sidebar defaults to My sessions. All sessions includes every PR returned by the broker.
-Opening the filter popup refreshes the list. Scope, status, and sort changes reuse the loaded sessions. Selecting a session loads its current
+The sidebar requests 100 sessions per page and displays each page as it arrives. It fetches subsequent pages automatically in sequence. Filters, sorting, and status counts use the loaded sessions. Selecting a session loads its current
 branch, checks and review status. Session actions use the broker's rename, review
 submission, and close/delete routes. Collaborators can edit files and use AI chat in another user’s open session.
 Writes target the session branch and use the current collaborator’s author details.
@@ -500,6 +500,11 @@ creation by name. AI and manual entry respect their respective feature settings.
 Submitting the first AI prompt opens
 the session workspace with chat floating over an in-memory file preview. The
 title appears as soon as it arrives. PR metadata shows loading placeholders.
+Each new chat has a temporary sidebar item. Open another session or start another
+chat while generation continues. **Running** marks ongoing work and **Unsaved files**
+marks pending file changes. When a draft is saved, its chat becomes part of the
+numbered session without switching away from the workspace you are viewing.
+Temporary chats and their history are kept in memory for the current browser tab.
 The preview can be scrolled during generation. File tabs and the active preview stay
 in place when publication unlocks workspace controls. Incoming
 file content updates the preview in memory. Floating chat lists each file path and its
@@ -655,10 +660,10 @@ Files without a preview start in Source; files without a schema have no Editor.
 The split divider supports dragging and arrow keys; narrow layouts show the
 selected editing pane at full width. The read-only status tag follows the filename.
 
-Drafts remain in memory across tab switches. Save changes or Ctrl/⌘+S validates
+File drafts, open tabs, and undo history stay in memory when switching files or sessions. A pulsing sidebar marker identifies sessions with running chats. Save changes or Ctrl/⌘+S validates
 configured schemas, compares the current blob SHA with the opened version, commits
 to the session branch through the Git broker,
-and refreshes session details. Closing dirty tabs or leaving the session offers
+and refreshes session details. Closing an edited file tab offers
 Save/Discard/Cancel. Failed saves preserve drafts. Closed, merged, deleted and
 unwritable files remain read-only; deleted files open on the base ref when it is available.
 Binary, non-UTF-8 and files over 1 MiB can be opened in the repository.

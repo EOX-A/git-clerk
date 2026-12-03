@@ -8,6 +8,7 @@ import {
   ref,
   shallowRef,
   toRef,
+  toRefs,
   watch,
 } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router";
@@ -37,6 +38,7 @@ import {
   fileDirectory,
   fileTab,
 } from "@/helpers/file-workspace.js";
+import useFileWorkspaces from "@/stores/file-workspaces.js";
 import FileTabs from "./FileTabs.vue";
 import FileDrawer from "./FileDrawer.vue";
 
@@ -47,16 +49,15 @@ const props = defineProps({
   active: { type: Boolean, default: true },
   onReveal: { type: Function, default: null },
   onSaved: { type: Function, required: true },
-  onDirtyChange: { type: Function, required: true },
+  onDirtyChange: { type: Function, default: null },
   onOperationChange: { type: Function, default: null },
 });
 const router = useRouter();
 const workspace = ref(null);
-const files = ref([]);
-const tabs = ref([]);
-const activeID = ref(null);
-const drawerOpen = ref(false);
-const drawerView = ref("changes");
+const workspaces = useFileWorkspaces();
+const fileState = workspaces.open(props.session?.number);
+const { files, tabs, activeID, drawerOpen, drawerView, initialized } =
+  toRefs(fileState);
 const loading = ref(false);
 const error = ref("");
 const incomplete = ref(false);
@@ -158,6 +159,7 @@ const {
   props.onSaved,
   snackbar,
   toRef(props, "publication"),
+  toRef(fileState, "documents"),
 );
 const canMutateFiles = computed(
   () =>
@@ -250,7 +252,8 @@ const savePendingMethod = async () => {
   finishDialogMethod(true);
 };
 const guardMethod = () =>
-  fileOperationPending.value ? false : confirmMethod(dirtyPaths.value);
+  !fileOperationPending.value &&
+  !Object.values(documents.value).some((doc) => doc.saving);
 onBeforeRouteLeave(guardMethod);
 onBeforeRouteUpdate((to, from) =>
   to.params.sessionNumber !== from.params.sessionNumber ? guardMethod() : true,
@@ -300,20 +303,30 @@ const saveKeyMethod = (event) => {
     if (!pending.value && !validation.value.length) saveActiveMethod();
   }
 };
-watch([() => fileSession.value?.headSha, () => props.publication], () => {
-  if (!fileSession.value) return;
-  for (const [path, doc] of Object.entries(documents.value)) {
-    if (!doc.loaded || doc.saving || doc.headSha === fileSession.value.headSha)
-      continue;
-    if (dirtyPaths.value.includes(path)) doc.remoteChanged = true;
-    else if (!applyPublicationMethod(path))
-      loadMethod(path, { background: true });
-  }
-});
+watch(
+  [() => fileSession.value?.headSha, () => props.publication],
+  () => {
+    if (!fileSession.value) return;
+    for (const [path, doc] of Object.entries(documents.value)) {
+      if (
+        !doc.loaded ||
+        doc.saving ||
+        doc.headSha === fileSession.value.headSha
+      )
+        continue;
+      if (dirtyPaths.value.includes(path)) doc.remoteChanged = true;
+      else if (!applyPublicationMethod(path))
+        loadMethod(path, { background: true });
+    }
+  },
+  { immediate: true },
+);
 watch(
   () => props.session,
   (session, previous) => {
-    if (!session || previous || !props.publication) return;
+    if (!session || previous) return;
+    workspaces.remember(session.number, fileState);
+    if (!props.publication) return;
     // Keep the streamed tab and its rendered document while the editor loads schema metadata.
     tabs.value = changedFileTabs(
       Object.keys(props.publication.documents || {}).map(fileTab),
@@ -326,18 +339,28 @@ watch(
     activeID.value = promotedPath.value || tabs.value[0]?.id || null;
   },
 );
-watch([activePath, () => Boolean(props.session)], ([path, saved]) => {
-  if (path && saved) loadMethod(path);
-});
-watch(dirtyPaths, (paths) => props.onDirtyChange(paths.length > 0), {
-  immediate: true,
-});
+watch(
+  [activePath, () => Boolean(props.session)],
+  ([path, saved]) => {
+    if (path && saved) loadMethod(path);
+  },
+  { immediate: true },
+);
+watch(
+  dirtyPaths,
+  (paths) => {
+    fileState.dirty = paths.length > 0;
+    props.onDirtyChange?.(fileState.dirty);
+  },
+  {
+    immediate: true,
+  },
+);
 onMounted(() => {
   window.addEventListener("beforeunload", unloadMethod);
   window.addEventListener("keydown", saveKeyMethod);
   window.addEventListener("keydown", historyKeyMethod, true);
 });
-const initialized = ref(false);
 let requestID = 0;
 let controller;
 
@@ -503,7 +526,6 @@ onUnmounted(() => {
   window.removeEventListener("beforeunload", unloadMethod);
   window.removeEventListener("keydown", saveKeyMethod);
   window.removeEventListener("keydown", historyKeyMethod, true);
-  props.onDirtyChange(false);
   props.onOperationChange?.(false);
   finishDialogMethod(false);
 });

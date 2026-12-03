@@ -18,9 +18,9 @@ export default function useFileDocuments(
   onSaved,
   snackbar,
   publication = ref(null),
+  documents = ref({}),
 ) {
   const router = useRouter();
-  const documents = ref({});
   const controllers = new Map();
   const dirtyPaths = computed(() =>
     Object.entries(documents.value)
@@ -290,6 +290,11 @@ export default function useFileDocuments(
   onUnmounted(() => {
     disposed = true;
     controllers.forEach((controller) => controller.abort());
+    // Retry interrupted reads on return and release decoded media from inactive sessions.
+    for (const [path, doc] of Object.entries(documents.value)) {
+      if (!doc.loaded || (doc.encoding === "base64" && doc.unavailable))
+        delete documents.value[path];
+    }
   });
   return {
     documents,
