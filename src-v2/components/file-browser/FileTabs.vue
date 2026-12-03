@@ -16,14 +16,31 @@ const props = defineProps({
   onClose: { type: Function, default: null },
   onToggleDrawer: { type: Function, default: null },
 });
+
 const tabList = ref(null);
 const drawerButton = ref(null);
+
+/**
+ * Move keyboard focus to the currently selected file tab after a tab switch or
+ * tab close, falling back to the drawer toggle button when no tabs remain.
+ *
+ * @returns {Promise<void>}
+ */
 const focusTabMethod = async () => {
   await nextTick();
   (
     tabList.value?.querySelector('[aria-selected="true"]') || drawerButton.value
   )?.focus();
 };
+
+/**
+ * Handle keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`) and
+ * `Delete` tab closing across the open file tab strip.
+ *
+ * @param {KeyboardEvent} event - Keydown event on a file tab button.
+ * @param {number} index - Zero-based index of the focused tab in `props.tabs`.
+ * @returns {Promise<void>}
+ */
 const keydownMethod = async (event, index) => {
   let next = index;
   if (event.key === "ArrowRight") next = (index + 1) % props.tabs.length;
@@ -37,10 +54,13 @@ const keydownMethod = async (event, index) => {
     await focusTabMethod();
     return;
   } else return;
+
   event.preventDefault();
   props.onSelect(props.tabs[next].id);
   await focusTabMethod();
 };
+
+// Keep the active tab scrolled into view when switching files from the drawer or chat cards.
 watch(
   () => props.activeId,
   async () => {
@@ -54,6 +74,7 @@ watch(
 
 <template>
   <div class="flex h-10 shrink-0 border-b border-border-soft bg-ws-nav">
+    <!-- Left Files/Changes drawer toggle button with changed-files indicator dot -->
     <button
       ref="drawerButton"
       type="button"
@@ -72,6 +93,8 @@ watch(
         class="absolute top-[9px] right-2.5 size-[7px] rounded-full bg-open ring-2 ring-ws-nav"
       />
     </button>
+
+    <!-- Horizontally scrollable open file tablist -->
     <div
       ref="tabList"
       role="tablist"
@@ -79,6 +102,7 @@ watch(
       class="nav-scrollbar flex min-w-0 flex-1 overflow-x-auto"
       :aria-busy="loading"
     >
+      <!-- Individual file tab shell with dirty indicator, filename, and close button -->
       <div
         v-for="(tab, index) in tabs"
         :key="tab.id"
@@ -109,6 +133,7 @@ watch(
           <FileIcon class="size-3.5" />
           <span class="truncate">{{ fileName(tab.path) }}</span>
         </button>
+
         <button
           type="button"
           :disabled="disabled"
@@ -125,6 +150,8 @@ watch(
           <FileIcon name="close" class="size-[13px]" />
         </button>
       </div>
+
+      <!-- Shimmer tab shells while initial session files are loading -->
       <FileTabsPlaceholder
         v-if="loading && !tabs.length"
         :count="changeCount || 3"
@@ -137,6 +164,7 @@ watch(
 .file-tab {
   container-type: inline-size;
 }
+/* Hide the close button on inactive compressed tabs narrower than 92 px to prevent accidental closes. */
 @container (max-width: 92px) {
   .file-tab:not(.active) .file-tab-close {
     display: none;

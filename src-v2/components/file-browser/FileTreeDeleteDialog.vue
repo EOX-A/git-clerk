@@ -1,4 +1,8 @@
 <script setup>
+/**
+ * Modal confirmation alert dialog shown before deleting a file from the
+ * session branch in the Files drawer tree.
+ */
 import { onMounted, ref } from "vue";
 
 defineProps({
@@ -8,7 +12,10 @@ defineProps({
   onCancel: { type: Function, required: true },
   onDelete: { type: Function, required: true },
 });
+
 const dialog = ref(null);
+
+// Open the native modal dialog immediately on mount; Escape key events are stopped so the drawer stays open.
 onMounted(() => dialog.value.showModal());
 </script>
 
@@ -24,16 +31,22 @@ onMounted(() => dialog.value.showModal());
     @cancel.prevent="!busy && onCancel()"
     @keydown.esc.stop
   >
+    <!-- Dialog heading and target file path warning -->
     <h2 id="file-tree-delete-title" class="text-base font-semibold">
       Delete file?
     </h2>
+
     <p id="file-tree-delete-description" class="mt-3 text-ui text-muted">
       <strong class="break-all text-text">{{ path }}</strong> will be removed
       from this session branch.
     </p>
+
+    <!-- Inline error message if the delete commit fails -->
     <p v-if="error" role="alert" class="mt-3 text-ui text-closed">
       {{ error }}
     </p>
+
+    <!-- Dialog action buttons: Cancel and Delete file -->
     <div class="mt-6 flex justify-end gap-2">
       <button
         type="button"
@@ -44,6 +57,7 @@ onMounted(() => dialog.value.showModal());
       >
         Cancel
       </button>
+
       <button
         type="button"
         :disabled="busy"

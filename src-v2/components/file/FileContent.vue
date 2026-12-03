@@ -11,7 +11,9 @@ import FileSource from "./FileSource.vue";
 import FilePreview from "./FilePreview.vue";
 import FileSplit from "./FileSplit.vue";
 import FileDiff from "./FileDiff.vue";
+
 const FileForm = defineAsyncComponent(() => import("./FileForm.vue"));
+
 const props = defineProps({
   path: { type: String, required: true },
   doc: { type: Object, default: null },
@@ -25,9 +27,11 @@ const props = defineProps({
   onRetry: { type: Function, required: true },
   onHistory: { type: Function, required: true },
 });
+
 const dirty = computed(
   () => props.doc?.loaded && props.doc.text !== props.doc.savedText,
 );
+
 const readOnly = computed(
   () =>
     props.readOnly ||
@@ -35,16 +39,22 @@ const readOnly = computed(
     !props.session?.canEdit ||
     props.changed?.status === "removed",
 );
+
 const repositoryFileUrl = computed(() =>
   repositoryFilePermalink(props.session, props.path, props.doc),
 );
+
+// Build a browser File instance for binary or SVG media previews so the preview iframe receives a transferable File object.
 const mediaFile = computed(() => {
   const doc = props.doc;
   if (!doc?.mediaType || !doc.preview) return null;
+
   const name = props.path.split("/").at(-1);
   if (doc.mediaType === "image/svg+xml" && !doc.unavailable)
     return new File([doc.text], name, { type: doc.mediaType });
+
   if (doc.encoding !== "base64" || typeof doc.content !== "string") return null;
+
   try {
     return new File([Base64.toUint8Array(doc.content)], name, {
       type: doc.mediaType,
@@ -53,10 +63,13 @@ const mediaFile = computed(() => {
     return null;
   }
 });
+
+// Parse the document text into the structured payload expected by the preview iframe (`null` when JSON is invalid).
 const previewValue = computed(() => {
   try {
     if (props.doc.mediaType && !props.doc.meta?.output)
       return { file: props.doc.text };
+
     return props.doc.meta && !props.doc.meta.generic
       ? formValue(props.doc.text, props.doc.meta)
       : { file: props.doc.text };
@@ -64,12 +77,29 @@ const previewValue = computed(() => {
     return null;
   }
 });
+
+/**
+ * Serialize incoming preview iframe updates (`SCHEMA_DATA_PREVIEW_UPDATE`) back
+ * into document text when the file is editable and not actively saving.
+ *
+ * @param {unknown} value - Updated structured payload or `{ file }` wrapper sent from the preview iframe.
+ * @returns {void}
+ */
 const previewChangeMethod = (value) => {
   if (readOnly.value || props.doc.saving) return;
+
   if (props.doc.meta && !props.doc.meta.generic)
     props.onChange(formText(value, props.doc.meta, props.doc.text));
   else if (typeof value?.file === "string") props.onChange(value.file);
 };
+
+/**
+ * Handle roving keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`)
+ * across the Editor and Source mode tabs in the editing pane header.
+ *
+ * @param {KeyboardEvent} event - Keydown event on the mode tablist.
+ * @returns {void}
+ */
 const tabKeyMethod = (event) => {
   const { modes, doc } = props;
   const index = modes.indexOf(doc.mode);
@@ -80,14 +110,19 @@ const tabKeyMethod = (event) => {
     End: modes.length - 1,
   }[event.key];
   if (next === undefined) return;
+
   event.preventDefault();
   props.onSelectMode(modes[next]);
   event.currentTarget.querySelectorAll('[role="tab"]')[next].focus();
 };
 </script>
+
 <template>
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <!-- Explicit saved PR patch view ("View changes") -->
     <FileDiff v-if="doc?.diff" :session="session" :path="path" />
+
+    <!-- Initial document loading skeleton -->
     <div
       v-else-if="!doc || doc.loading"
       role="status"
@@ -101,10 +136,14 @@ const tabKeyMethod = (event) => {
         :class="n % 2 ? 'w-3/5' : 'w-4/5'"
       />
     </div>
+
+    <!-- Fatal file fetch error with retry action -->
     <div v-else-if="doc.error" role="alert" class="p-6 text-ui text-closed">
       {{ doc.error }}
       <button type="button" class="underline" @click="onRetry">Retry</button>
     </div>
+
+    <!-- Unavailable file notice (binary/non-UTF-8 or > 1 MiB without a supported media preview) -->
     <p v-else-if="doc.unavailable && !mediaFile" class="p-6 text-ui text-muted">
       {{ doc.unavailable }}
       <a
@@ -116,7 +155,10 @@ const tabKeyMethod = (event) => {
         >Open it in the repository.</a
       >
     </p>
+
+    <!-- Loaded file workspace: status banners and split editing/preview panes -->
     <template v-else>
+      <!-- Non-fatal background refresh error banner -->
       <p
         v-if="doc.refreshError"
         role="alert"
@@ -125,6 +167,8 @@ const tabKeyMethod = (event) => {
         {{ doc.refreshError }}
         <button type="button" class="underline" @click="onRetry">Retry</button>
       </p>
+
+      <!-- Notice shown when the remote branch head advanced while local edits were unsaved -->
       <p
         v-if="doc.remoteChanged"
         role="status"
@@ -133,6 +177,8 @@ const tabKeyMethod = (event) => {
         The branch changed in the repository. Your local draft has been
         preserved.
       </p>
+
+      <!-- Schema or dynamic enum loading error banner -->
       <p
         v-if="doc.schemaError"
         role="alert"
@@ -141,13 +187,18 @@ const tabKeyMethod = (event) => {
         {{ doc.schemaError }}
         <button type="button" class="underline" @click="onRetry">Retry</button>
       </p>
+
+      <!-- Deleted file notice when inspecting the read-only base version -->
       <p
         v-if="changed?.status === 'removed'"
         class="border-b border-border-soft px-4 py-2 text-meta text-muted"
       >
         This file was deleted in this session. Showing its base version.
       </p>
+
+      <!-- Resizable split layout combining the Editor/Source pane and iframe Preview -->
       <FileSplit :side="doc.mode !== 'none'" :preview="Boolean(doc.preview)">
+        <!-- Left editing pane: Editor / Source tabs and active editor view -->
         <template #side>
           <section
             id="file-edit-pane"
@@ -155,9 +206,11 @@ const tabKeyMethod = (event) => {
             tabindex="-1"
             class="flex min-h-0 flex-1 flex-col bg-bg"
           >
+            <!-- 40 px editing pane header aligned with the Preview pane header -->
             <div
               class="flex h-10 shrink-0 items-center justify-between border-b border-border bg-ws-nav px-2"
             >
+              <!-- Editor / Source mode tabs when a non-generic JSON schema is configured -->
               <div
                 v-if="modes.length > 1 && onSelectMode"
                 role="tablist"
@@ -180,7 +233,11 @@ const tabKeyMethod = (event) => {
                   {{ mode === "editor" ? "Editor" : "Source" }}
                 </button>
               </div>
+
+              <!-- Static Source label when no structured schema editor is available -->
               <span v-else class="px-2 text-xs font-medium">Source</span>
+
+              <!-- Close button to collapse the editing pane back to full-width Preview -->
               <button
                 type="button"
                 v-if="doc.preview && onClosePane"
@@ -192,6 +249,8 @@ const tabKeyMethod = (event) => {
                 <FileIcon name="close" />
               </button>
             </div>
+
+            <!-- Active editing surface: eox-jsonform Editor or line-numbered Source textarea -->
             <div
               id="file-mode-content"
               :role="modes.length > 1 && onSelectMode ? 'tabpanel' : undefined"
@@ -210,6 +269,7 @@ const tabKeyMethod = (event) => {
                 :read-only="readOnly || doc.saving"
                 :on-change="onChange"
               />
+
               <FileSource
                 v-else
                 :path="path"
@@ -220,6 +280,8 @@ const tabKeyMethod = (event) => {
             </div>
           </section>
         </template>
+
+        <!-- Right preview pane: two-way postMessage iframe preview -->
         <template #preview>
           <FilePreview
             v-if="doc.preview"

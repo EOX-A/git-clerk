@@ -1,7 +1,12 @@
 <script setup>
+/**
+ * Stepper, status spinner, error alert, and Stop / Retry / manual draft action
+ * bar displayed above the composer during and after AI generation and publishing.
+ */
 import { computed } from "vue";
 import ChatIcon from "./ChatIcon.vue";
 import { getChatConfig } from "@/helpers/chat-config.js";
+
 const props = defineProps({
   busy: Boolean,
   existingSession: Boolean,
@@ -13,21 +18,29 @@ const props = defineProps({
   onRetry: { type: Function, default: null },
   onStop: { type: Function, default: null },
 });
+
 const savingEnabled = getChatConfig().publishing.enabled;
+
+// Switch the final step label between creating a new draft PR and updating an existing session branch.
 const draftAction = computed(() =>
   props.existingSession ? "Update draft" : "Create draft",
 );
+
 const steps = computed(() =>
   savingEnabled
     ? ["Generate content", "Prepare files", draftAction.value]
     : ["Generate content"],
 );
+
+// Map the active phase identifier to its zero-based step index in the ordered progress list.
 const step = computed(() =>
   ["generating", "preparing", "saving"].indexOf(props.phase),
 );
 </script>
+
 <template>
   <div v-if="busy || error || canRetry" class="flex flex-col gap-2 text-ui">
+    <!-- Ordered generation, preparation, and draft publication steps -->
     <ol
       v-if="busy && step >= 0"
       aria-label="Response progress"
@@ -49,6 +62,8 @@ const step = computed(() =>
         {{ label }}
       </li>
     </ol>
+
+    <!-- Live activity spinner with reduced-motion fallback and Stop button -->
     <p v-if="busy" role="status" class="flex items-center gap-2 text-muted">
       <span
         aria-hidden="true"
@@ -64,7 +79,11 @@ const step = computed(() =>
         Stop
       </button>
     </p>
+
+    <!-- Error alert banner -->
     <p v-if="error" role="alert" class="text-del-fg">{{ error }}</p>
+
+    <!-- Retry failed save or explicit manual Create/Update draft action button -->
     <button
       v-if="canRetry && !busy"
       type="button"

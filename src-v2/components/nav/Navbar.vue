@@ -20,28 +20,46 @@ const router = useRouter();
 const gitStore = useGitStore();
 const chatStore = useChatStore();
 const { user } = gitStore;
+
+// Track the 860 px workspace breakpoint to switch between the mobile modal drawer and desktop sidebar/rail.
 const narrowViewport = window.matchMedia("(max-width: 859px)");
 const isNarrow = ref(narrowViewport.matches);
 const isCollapsed = ref(false);
 const sidebarWidth = ref(280);
 const isRail = computed(() => isCollapsed.value && !isNarrow.value);
+
 const accountOpen = ref(false);
 const accountLabel = computed(() =>
   props.showTheme ? "Account and appearance" : "Account",
 );
+
 const sidebar = ref(null);
 const toggleButton = ref(null);
 const accountArea = ref(null);
 const accountButton = ref(null);
 const accountPanel = ref(null);
 
+/**
+ * Close the account and appearance popover, optionally returning keyboard
+ * focus to the account trigger button.
+ *
+ * @param {boolean} [restoreFocus=false] - True to move focus back to `accountButton`.
+ * @returns {void}
+ */
 const closeAccountMethod = (restoreFocus = false) => {
   accountOpen.value = false;
   if (restoreFocus) accountButton.value?.focus();
 };
 
+/**
+ * Toggle the account and appearance popover open or closed, moving focus to the
+ * checked theme radio input (or the dialog panel itself) when opened.
+ *
+ * @returns {Promise<void>}
+ */
 const toggleAccountMethod = async () => {
   accountOpen.value = !accountOpen.value;
+
   if (accountOpen.value) {
     await nextTick();
     const selectedTheme = accountPanel.value?.querySelector("input:checked");
@@ -49,31 +67,66 @@ const toggleAccountMethod = async () => {
   }
 };
 
+/**
+ * Close the mobile navigation drawer on narrow viewports or toggle the desktop
+ * sidebar between expanded (240–360 px) and collapsed rail (52 px) modes.
+ *
+ * @returns {void}
+ */
 const toggleSidebarMethod = () => {
   closeAccountMethod();
   if (isNarrow.value) props.closeSidebar();
   else isCollapsed.value = !isCollapsed.value;
 };
 
+/**
+ * Start a fresh new-session route via the chat store, closing the mobile drawer
+ * and moving keyboard focus to the main workspace container on success.
+ *
+ * @returns {Promise<void>}
+ */
 const newSessionMethod = async () => {
   closeAccountMethod();
   if (!(await chatStore.startNewSession())) return;
+
   if (props.mobileOpen) await props.closeSidebar();
   document.getElementById("workspace")?.focus();
 };
 
+/**
+ * Navigate to a selected session PR or temporary draft route, closing the mobile
+ * drawer and transferring focus to the workspace when navigation succeeds.
+ *
+ * @param {import("vue-router").RouteLocationRaw} destination - Target route location for the session or draft.
+ * @returns {Promise<void>}
+ */
 const selectItemMethod = async (destination) => {
   closeAccountMethod();
   const failure = await router.push(destination);
   if (failure) return;
+
   if (props.mobileOpen) await props.closeSidebar();
   document.getElementById("workspace")?.focus();
 };
 
+/**
+ * Dismiss the account popover when a pointerdown event occurs outside the
+ * account trigger and panel container.
+ *
+ * @param {PointerEvent} event - Document pointerdown event.
+ * @returns {void}
+ */
 const outsideAccountMethod = (event) => {
   if (!accountArea.value?.contains(event.target)) closeAccountMethod();
 };
 
+/**
+ * Close the account popover when keyboard focus moves to an element outside
+ * the account area.
+ *
+ * @param {FocusEvent} event - Focusout event from the account wrapper.
+ * @returns {void}
+ */
 const accountBlurMethod = (event) => {
   // A label click briefly clears focus before focusing its radio input.
   if (
@@ -84,6 +137,13 @@ const accountBlurMethod = (event) => {
   }
 };
 
+/**
+ * Handle Escape and Tab keys inside the sidebar: close open popovers/drawers on
+ * Escape and trap Tab focus within the modal drawer when open on narrow viewports.
+ *
+ * @param {KeyboardEvent} event - Keydown event on the `<aside>` navigation container.
+ * @returns {void}
+ */
 const sidebarKeyMethod = (event) => {
   if (event.key === "Escape") {
     if (accountOpen.value) {
@@ -94,13 +154,16 @@ const sidebarKeyMethod = (event) => {
       props.closeSidebar();
     }
   }
+
   // Keep keyboard focus inside the modal drawer while the workspace is inert.
   if (event.key !== "Tab" || !props.mobileOpen) return;
+
   const controls = Array.from(
     sidebar.value.querySelectorAll("button:not(:disabled), input, a[href]"),
   ).filter((element) => element.getClientRects().length);
   const first = controls[0];
   const last = controls.at(-1);
+
   if (event.shiftKey && document.activeElement === first) {
     event.preventDefault();
     last?.focus();
@@ -110,6 +173,13 @@ const sidebarKeyMethod = (event) => {
   }
 };
 
+/**
+ * Synchronize narrow-viewport state when crossing the 860 px media query
+ * boundary and close any open account popover or mobile drawer.
+ *
+ * @param {MediaQueryListEvent} event - Media query change event.
+ * @returns {void}
+ */
 const viewportChangeMethod = (event) => {
   isNarrow.value = event.matches;
   closeAccountMethod();
@@ -122,6 +192,7 @@ watch(
     if (!visible) closeAccountMethod();
   },
 );
+
 watch(
   () => props.mobileOpen,
   async (open) => {
@@ -144,12 +215,15 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <!-- Mobile backdrop scrim when the navigation drawer is open below 860 px -->
   <div
     v-if="mobileOpen"
     aria-hidden="true"
     class="fixed inset-0 z-30 bg-scrim workspace:hidden"
     @click="closeSidebar"
   ></div>
+
+  <!-- Global navigation sidebar (280 px default, 240–360 px resizable, 52 px rail when collapsed) -->
   <aside
     id="global-navigation"
     ref="sidebar"
@@ -165,6 +239,7 @@ onUnmounted(() => {
     @keydown="sidebarKeyMethod"
   >
     <nav aria-label="Sessions" class="flex h-full min-h-0 flex-col">
+      <!-- Brand header and sidebar collapse / mobile close toggle button -->
       <div
         :class="
           isRail
@@ -207,6 +282,7 @@ onUnmounted(() => {
         </button>
       </div>
 
+      <!-- Primary New session action button -->
       <div :class="isRail ? 'px-2 pt-1' : 'px-2 pt-3.5'">
         <button
           type="button"
@@ -225,6 +301,7 @@ onUnmounted(() => {
         </button>
       </div>
 
+      <!-- Expanded session filters and scrollable session list (hidden in rail mode) -->
       <template v-if="!isRail">
         <div class="mt-2.5 mb-0.5 border-t border-border-soft"></div>
         <SessionFilters :visible="!isNarrow || mobileOpen" />
@@ -244,11 +321,13 @@ onUnmounted(() => {
       </template>
       <div v-else class="flex-1"></div>
 
+      <!-- Bottom account profile and light/dark theme menu (shown when profile is complete) -->
       <div
         v-if="gitStore.showAccountMenu"
         :class="isRail ? 'px-2 pb-3' : 'border-t border-border-soft p-3'"
       >
         <div ref="accountArea" class="relative" @focusout="accountBlurMethod">
+          <!-- Account and appearance dialog popover -->
           <div
             v-if="accountOpen"
             id="account-panel"
@@ -296,6 +375,8 @@ onUnmounted(() => {
               </label>
             </fieldset>
           </div>
+
+          <!-- Account menu trigger button -->
           <button
             ref="accountButton"
             type="button"
@@ -333,6 +414,8 @@ onUnmounted(() => {
         </div>
       </div>
     </nav>
+
+    <!-- Desktop sidebar drag/keyboard width resizer (240–360 px) -->
     <SidebarResizeHandle
       v-if="!isNarrow && !isRail"
       :width="sidebarWidth"

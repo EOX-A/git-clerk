@@ -11,6 +11,7 @@ import useGitStore from "@/stores/git.js";
 import { getMediaPreviewMap, uploadMediaFiles } from "@/api/media-upload.js";
 import { getMediaUploadConfig } from "@/helpers/chat-config.js";
 import { handleFileHistoryShortcut } from "@/helpers/file-workspace.js";
+
 const props = defineProps({
   url: { type: String, required: true },
   path: { type: String, required: true },
@@ -25,12 +26,22 @@ const props = defineProps({
   onUndo: { type: Function, default: null },
   onRedo: { type: Function, default: null },
 });
+
 const gitStore = useGitStore();
 const frame = ref(null);
 const busy = ref(true);
 const origin = computed(() => new URL(props.url).origin);
+
+/**
+ * Post the current editor data, undo/redo availability, read-only flag, and
+ * optional media file to the preview iframe, scoped strictly to its URL origin.
+ *
+ * @returns {void}
+ */
 const sendMethod = () => {
   if (props.value === null) return;
+
+  // Target the iframe's exact origin so preview payloads never leak to unexpected frames.
   frame.value?.contentWindow?.postMessage(
     {
       type: "SCHEMA_DATA_EDITOR_UPDATE",
@@ -44,12 +55,28 @@ const sendMethod = () => {
     origin.value,
   );
 };
+
+/**
+ * Forward undo and redo keyboard shortcuts pressed inside same-origin preview
+ * documents to the workspace history callbacks.
+ *
+ * @param {KeyboardEvent} event - Keydown event captured inside the iframe document.
+ * @returns {void}
+ */
 const previewKeyMethod = (event) => {
   if (props.readOnly) return;
+
   handleFileHistoryShortcut(event, (direction) =>
     direction < 0 ? props.onUndo?.() : props.onRedo?.(),
   );
 };
+
+/**
+ * Initialize same-origin keyboard shortcut forwarding, clear the loading state,
+ * and dispatch the initial document snapshot once the preview iframe finishes loading.
+ *
+ * @returns {void}
+ */
 const loadedMethod = () => {
   // Key events stay inside the iframe. Cross-origin previews use the undo/redo message protocol.
   frame.value?.contentDocument?.addEventListener(
@@ -60,6 +87,14 @@ const loadedMethod = () => {
   busy.value = false;
   sendMethod();
 };
+
+/**
+ * Upload a media file requested by the preview iframe (`FILE_UPLOAD`) and reply
+ * with a `FILE_UPLOADED` message containing the uploaded URL or error message.
+ *
+ * @param {File} file - Browser File object sent from the preview iframe.
+ * @returns {Promise<void>}
+ */
 const uploadPreviewFileMethod = async (file) => {
   const reply = (payload) => {
     frame.value?.contentWindow?.postMessage(
@@ -67,15 +102,18 @@ const uploadPreviewFileMethod = async (file) => {
       origin.value,
     );
   };
+
   if (props.readOnly) {
     reply({ message: "This session is read-only." });
     return;
   }
+
   const mediaConfig = getMediaUploadConfig();
   if (mediaConfig.target === "repo" && !props.session?.branch) {
     reply({ message: "Open a session branch before uploading files." });
     return;
   }
+
   try {
     const result = await uploadMediaFiles([file], {
       context: gitStore.context,
@@ -86,6 +124,7 @@ const uploadPreviewFileMethod = async (file) => {
     if (!uploaded?.url) {
       throw new Error("The upload did not return a file URL.");
     }
+
     reply({
       fileUrl: uploaded.url,
       fallbackUrl: uploaded.previewUrl || uploaded.brokerRawUrl,
@@ -95,26 +134,40 @@ const uploadPreviewFileMethod = async (file) => {
     reply({ message: error?.message || "File upload failed." });
   }
 };
+
+/**
+ * Handle incoming `window.postMessage` events from the mounted preview iframe,
+ * validating both `event.source` and `event.origin` before processing commands.
+ *
+ * @param {MessageEvent} event - Window message event from the preview iframe.
+ * @returns {void}
+ */
 const messageMethod = (event) => {
+  // Reject messages that do not come from the mounted preview iframe window and its configured URL origin.
   if (
     event.source !== frame.value?.contentWindow ||
     event.origin !== origin.value ||
     !event.data
   )
     return;
+
   const { type, detail } = event.data;
   if (type === "ENABLE_LOADER_POSTMESSAGE") busy.value = true;
   if (type === "DISABLE_LOADER_POSTMESSAGE") busy.value = false;
+
   if (type === "FILE_UPLOAD" && event.data.file) {
     void uploadPreviewFileMethod(event.data.file);
     return;
   }
+
   if (props.readOnly) return;
+
   if (type === "SCHEMA_DATA_PREVIEW_UPDATE" && detail !== undefined)
     props.onChange?.(detail);
   if (type === "SCHEMA_DATA_EDITOR_UNDO") props.onUndo?.();
   if (type === "SCHEMA_DATA_EDITOR_REDO") props.onRedo?.();
 };
+
 watch(
   () => [props.value, props.mediaFile, props.readOnly, props.undo, props.redo],
   sendMethod,
@@ -122,7 +175,9 @@ watch(
     deep: true,
   },
 );
+
 onMounted(() => window.addEventListener("message", messageMethod));
+
 onBeforeUnmount(() =>
   frame.value?.contentDocument?.removeEventListener(
     "keydown",
@@ -130,14 +185,17 @@ onBeforeUnmount(() =>
     true,
   ),
 );
+
 onUnmounted(() => window.removeEventListener("message", messageMethod));
 </script>
+
 <template>
   <div
     role="region"
     aria-label="Preview"
     class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-bg"
   >
+    <!-- 40 px preview header aligned with the Editor/Source tabs -->
     <div
       class="flex h-10 shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3.5"
     >
@@ -146,6 +204,8 @@ onUnmounted(() => window.removeEventListener("message", messageMethod));
         >· includes unsaved edits</span
       >
     </div>
+
+    <!-- Floating loading badge shown while the iframe initializes or requests a loader -->
     <p
       v-if="busy && value !== null"
       role="status"
@@ -153,9 +213,13 @@ onUnmounted(() => window.removeEventListener("message", messageMethod));
     >
       Loading preview…
     </p>
+
+    <!-- Invalid JSON alert when the document cannot be serialized for the preview -->
     <p v-if="value === null" role="alert" class="p-6 text-ui text-closed">
       Fix the invalid JSON in Source to update the preview.
     </p>
+
+    <!-- Sandboxed preview iframe (#previewFrame preserved for Cypress/E2E selectors) -->
     <iframe
       v-else
       ref="frame"

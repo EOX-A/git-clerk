@@ -14,8 +14,11 @@ const props = defineProps({
   onOpenFile: { type: Function, default: null },
   turnDiff: { type: Object, default: null },
 });
+
 const showDiff = ref(false);
 const expanded = ref(new Set());
+
+// Map the current file-card lifecycle stage to a human-readable header title; never claim Saved for incomplete or failed turns.
 const label = computed(
   () =>
     ({
@@ -28,8 +31,24 @@ const label = computed(
       saved: "Saved files",
     })[props.stage] || "Generated files",
 );
+
+/**
+ * Check whether a generated file path matches the preset's templated `outputFile`
+ * pattern (for example `<id>.md`) so the card can wrap long generated filenames.
+ *
+ * @param {string} path - Workspace-relative file path to test.
+ * @returns {boolean} True when a path template is configured and matches `path`.
+ */
 const usesTemplate = (path) =>
   props.pathTemplate && matchesFilePath(path, props.pathTemplate);
+
+/**
+ * Compute the badge label for an expandable file row according to the card's
+ * publication stage and whether the file's streamed content has arrived.
+ *
+ * @param {{ path: string, content?: unknown, status?: string }} file - Generated file entry.
+ * @returns {string} Status badge text (`"Saved"`, `"Saving"`, `"Incomplete"`, or `"Generated"`).
+ */
 const fileStatus = (file) =>
   props.stage === "saved"
     ? file.status || "Saved"
@@ -38,6 +57,14 @@ const fileStatus = (file) =>
       : file.content === undefined
         ? "Incomplete"
         : "Generated";
+
+/**
+ * Compute the badge label for a compact `summaryOnly` file row when the workspace
+ * preview renders the file content directly beside the chat.
+ *
+ * @param {{ path: string, status?: string }} file - Summary file entry.
+ * @returns {string | undefined} Stage-specific status badge text.
+ */
 const summaryStatus = (file) =>
   ({
     publishing: "Saving",
@@ -45,11 +72,29 @@ const summaryStatus = (file) =>
     failed: "Not saved",
     unconfirmed: "Unconfirmed",
   })[props.stage] || file.status;
+
+/**
+ * Format a file's raw string or JSON content for inline preview, capping output
+ * at 50,000 characters to keep the DOM responsive on large files.
+ *
+ * @param {{ content?: unknown }} file - File object containing string or JSON content.
+ * @returns {string} Formatted plain-text preview truncated to 50,000 characters.
+ */
 const preview = (file) =>
+  // Cap the on-demand preview at 50,000 characters so huge payloads do not stall rendering.
   (typeof file.content === "string"
     ? file.content
     : JSON.stringify(file.content, null, 2)
   ).slice(0, 50000);
+
+/**
+ * Record whether a file row's `<details>` disclosure is open so its preview body
+ * mounts lazily on demand.
+ *
+ * @param {string} path - File path whose disclosure state changed.
+ * @param {boolean} open - True when the `<details>` element is open.
+ * @returns {void}
+ */
 const toggleMethod = (path, open) => {
   const next = new Set(expanded.value);
   if (open) next.add(path);
@@ -63,6 +108,7 @@ const toggleMethod = (path, open) => {
     aria-label="Generated file changes"
     class="mt-3 min-w-0 overflow-hidden rounded-xl border border-border-soft bg-elev"
   >
+    <!-- Card header with stage icon, status label, and file count badge -->
     <div
       class="flex items-center gap-2 border-b border-border-soft bg-surface/60 px-3 py-2.5"
     >
@@ -76,6 +122,8 @@ const toggleMethod = (path, open) => {
         >{{ pending ? 1 : files.length }}</span
       >
     </div>
+
+    <!-- Pending placeholder row showing the configured output path template before a filename arrives -->
     <div v-if="pending" class="flex items-center gap-2 px-3 py-2.5">
       <ChatIcon name="file" class="size-3.5 shrink-0 text-muted" />
       <span
@@ -89,6 +137,8 @@ const toggleMethod = (path, open) => {
         Generating
       </span>
     </div>
+
+    <!-- Compact file list used when new-session file content is already shown in the workspace preview -->
     <ul
       v-else-if="summaryOnly"
       class="nav-scrollbar max-h-[360px] overflow-y-auto overscroll-contain"
@@ -124,6 +174,8 @@ const toggleMethod = (path, open) => {
         >
       </li>
     </ul>
+
+    <!-- Expandable file rows with on-demand plain-text/JSON preview and workspace link -->
     <div
       v-else
       class="nav-scrollbar max-h-[360px] overflow-y-auto overscroll-contain"
@@ -172,6 +224,8 @@ const toggleMethod = (path, open) => {
             }}
           </span>
         </summary>
+
+        <!-- Lazy-mounted file content preview and Open file button -->
         <div
           v-if="expanded.has(file.path)"
           class="border-t border-border-soft bg-bg"
@@ -212,6 +266,8 @@ const toggleMethod = (path, open) => {
         </div>
       </details>
     </div>
+
+    <!-- Toggle button for inline turn diff comparison after confirmed save -->
     <button
       v-if="stage === 'saved' && turnDiff"
       :aria-expanded="showDiff"
@@ -222,6 +278,8 @@ const toggleMethod = (path, open) => {
       <ChatIcon name="diff" class="size-4" />
       {{ showDiff ? "Hide changes" : "View changes" }}
     </button>
+
+    <!-- Collapsible per-file diff region for changes committed in this turn -->
     <div
       v-if="showDiff"
       role="region"

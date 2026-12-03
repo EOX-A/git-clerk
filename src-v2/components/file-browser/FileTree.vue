@@ -19,7 +19,17 @@ defineProps({
   onMenu: { type: Function, default: null },
 });
 
+/**
+ * Open the file tree context menu via the keyboard (`ContextMenu` key or
+ * `Shift+F10`) on the focused file or folder row.
+ *
+ * @param {KeyboardEvent} event - Keydown event on a tree row button.
+ * @param {{ type: string, path: string, name?: string }} entry - Tree entry bound to the focused row.
+ * @param {((event: KeyboardEvent, entry: object) => void) | null} onMenu - Context menu callback supplied by `FileDrawer`.
+ * @returns {void}
+ */
 const menuKeyMethod = (event, entry, onMenu) => {
+  // Support standard keyboard context-menu shortcuts alongside pointer right-click.
   if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
     onMenu?.(event, entry);
 };
@@ -27,16 +37,22 @@ const menuKeyMethod = (event, entry, onMenu) => {
 
 <template>
   <ul>
+    <!-- Inline filename input at the top of the current directory when creating a new file -->
     <li v-if="editor?.action === 'create' && editor.entry.path === folder">
       <FileTreeName :key="editor.id" :editor="editor" :depth="depth" />
     </li>
+
+    <!-- Directory entries: folders, files, and non-interactive git submodules -->
     <li v-for="entry in entries" :key="entry.path">
+      <!-- Inline rename input replacing the row while renaming this file -->
       <FileTreeName
         v-if="editor?.action === 'rename' && editor.entry.path === entry.path"
         :key="editor.id"
         :editor="editor"
         :depth="depth"
       />
+
+      <!-- Interactive tree row button for expanding folders or opening files -->
       <button
         v-else
         type="button"
@@ -65,17 +81,22 @@ const menuKeyMethod = (event, entry, onMenu) => {
           :class="expanded[entry.path] ? 'rotate-90' : ''"
         />
         <span v-else class="w-[13px] shrink-0" />
+
         <FileIcon
           :name="entry.type === 'folder' ? 'folder' : 'file'"
           class="size-[15px] text-muted"
         />
+
         <span class="min-w-0 flex-1 truncate">{{ entry.name }}</span>
+
+        <!-- Open-tab indicator dot and single-letter git status badge (A / M / D / R) -->
         <span
           v-if="openedPaths.includes(entry.path)"
           class="size-1.5 shrink-0 rounded-full bg-primary"
           title="Open in tabs"
           aria-label="Open in tabs"
         />
+
         <span
           v-if="changes[entry.path]"
           class="font-mono text-[11px] font-medium"
@@ -93,6 +114,8 @@ const menuKeyMethod = (event, entry, onMenu) => {
           }}</span
         >
       </button>
+
+      <!-- Recursive child subtree, lazy loading placeholder, retry button, or empty folder state -->
       <template v-if="entry.type === 'folder' && expanded[entry.path]">
         <FileTree
           v-if="
@@ -112,12 +135,14 @@ const menuKeyMethod = (event, entry, onMenu) => {
           :editor="editor"
           :on-menu="onMenu"
         />
+
         <FileTreePlaceholder
           v-if="directories[entry.path]?.loading"
           :depth="depth + 1"
           compact
           :label="`Loading folder ${entry.path}`"
         />
+
         <button
           v-else-if="directories[entry.path]?.error"
           type="button"
@@ -126,6 +151,7 @@ const menuKeyMethod = (event, entry, onMenu) => {
         >
           Could not load folder. Retry
         </button>
+
         <p
           v-else-if="
             !directories[entry.path]?.entries?.length &&

@@ -20,6 +20,7 @@ const props = defineProps({
   mobileView: { type: String, default: "chat" },
   onMobileView: { type: Function, default: null },
 });
+
 const sidebar = inject("session-sidebar");
 const snackbar = inject("set-snackbar");
 const header = ref(null);
@@ -29,14 +30,25 @@ const copyState = ref("");
 const copying = ref(false);
 let copyTimer;
 let disposed = false;
+
+/**
+ * Copy the session's head branch name to the system clipboard, surfacing a
+ * dismissible toast notification and resetting the inline copy icon after 2 seconds.
+ *
+ * @returns {Promise<void>}
+ */
 const copyBranchMethod = async () => {
   const branch = props.session?.branch;
   if (!branch || copying.value) return;
+
   copying.value = true;
   window.clearTimeout(copyTimer);
+
   try {
     await copyText(branch);
+    // Abort state and toast updates if the topbar unmounted while the async clipboard write was pending.
     if (disposed) return;
+
     copyState.value = "Copied";
     snackbar.value = {
       text: "Branch name copied",
@@ -45,16 +57,19 @@ const copyBranchMethod = async () => {
     };
   } catch {
     if (disposed) return;
+
     copyState.value =
       "Could not copy. Select the branch name and copy it manually.";
     snackbar.value = { text: copyState.value, status: "error" };
   } finally {
     copying.value = false;
   }
+
   copyTimer = window.setTimeout(() => {
     copyState.value = "";
   }, 2000);
 };
+
 const status = computed(() =>
   props.session ? SESSION_STATUS[sessionTag(props.session)] : null,
 );
@@ -62,6 +77,8 @@ const updated = computed(() => formatSessionDate(props.session?.updatedAt));
 const checks = computed(() =>
   props.session ? sessionChecks(props.session) : null,
 );
+
+// Block Submit for review while local file drafts are unsaved or when PR/check/permission rules are not met.
 const submitEnabled = computed(
   () => props.session && !props.hasUnsaved && canSubmitSession(props.session),
 );
@@ -74,13 +91,17 @@ const submitTip = computed(() =>
         ? "Checks must pass before submitting for review"
         : `Move draft session #${props.session.number} into review`,
 );
+
 let resizeObserver;
+
 onMounted(() => {
+  // Collapse check-badge text and the Submit for review button label below 560 px header width.
   resizeObserver = new ResizeObserver(([entry]) => {
     wide.value = entry.contentRect.width >= 560;
   });
   resizeObserver.observe(header.value);
 });
+
 onUnmounted(() => {
   disposed = true;
   resizeObserver?.disconnect();
@@ -89,11 +110,13 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <!-- Sticky session header with two-line PR identity, status/check chips, mobile view switcher, and actions -->
   <header
     ref="header"
     aria-label="Session navigation"
     class="@container sticky top-0 z-20 flex min-h-[61px] shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-soft bg-bg py-2.5 pr-4 pl-5"
   >
+    <!-- Mobile global navigation drawer trigger button (hidden at 860 px and above) -->
     <button
       type="button"
       aria-label="Open sidebar"
@@ -104,10 +127,13 @@ onUnmounted(() => {
     >
       <SessionIcon name="menu" class="size-5" />
     </button>
+
     <template v-if="session || temporary">
+      <!-- Two-line session identity column -->
       <div
         class="flex min-w-0 flex-1 flex-col gap-0.5 @max-[560px]:basis-[calc(100%-3.5rem)]"
       >
+        <!-- First line: session title, PR number link, status badge, and CI/review check chip -->
         <div class="flex min-w-0 items-center gap-2">
           <h1
             class="flex min-w-0 items-center gap-1.5 text-sm leading-[22px] font-semibold"
@@ -140,6 +166,8 @@ onUnmounted(() => {
               ><span class="sr-only">Session number pending</span></span
             >
           </h1>
+
+          <!-- Shimmer placeholders for status and check chips while a temporary session is unpublished -->
           <template v-if="temporary">
             <span class="sr-only">Session status and checks pending</span>
             <span
@@ -152,6 +180,8 @@ onUnmounted(() => {
               :class="wide ? 'w-24' : 'w-6'"
             />
           </template>
+
+          <!-- Live PR status chip -->
           <span
             v-else
             :class="status.color"
@@ -160,6 +190,8 @@ onUnmounted(() => {
               status.label
             }}</span
           >
+
+          <!-- Normalized CI and review check status link -->
           <a
             v-if="checks"
             :href="
@@ -179,6 +211,8 @@ onUnmounted(() => {
             ></a
           >
         </div>
+
+        <!-- Second line: repository slug, creator handle, branch name, and copy branch button -->
         <div
           class="flex items-center gap-1.5 overflow-hidden text-xs leading-[17px] whitespace-nowrap text-muted"
         >
@@ -244,12 +278,16 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
+
+      <!-- Formatted last-updated timestamp -->
       <time
         v-if="updated"
         :datetime="session.updatedAt"
         class="order-last basis-full text-meta text-muted @min-[900px]:order-none @min-[900px]:basis-auto"
         >Last updated {{ updated }}</time
       >
+
+      <!-- Mobile Chat / Files panel toggle group (below 860 px viewport width) -->
       <div
         v-if="showViewSwitch && onMobileView"
         role="group"
@@ -283,6 +321,8 @@ onUnmounted(() => {
           Files
         </button>
       </div>
+
+      <!-- Primary Submit for review button for draft sessions with changed files -->
       <button
         v-if="
           temporary || (session.status === 'draft' && session.changedFiles > 0)
@@ -299,6 +339,8 @@ onUnmounted(() => {
           >Submit for review</span
         >
       </button>
+
+      <!-- Session options dropdown menu and action confirmation modal -->
       <SessionOptions
         :disabled="temporary"
         :session="session"
@@ -312,9 +354,13 @@ onUnmounted(() => {
         :on-updated="onUpdated"
       />
     </template>
+
+    <!-- Fallback when the session PR failed to load -->
     <p v-else-if="failed" class="flex-1 text-ui text-muted">
       Session unavailable
     </p>
+
+    <!-- Initial loading skeleton while PR metadata is being fetched -->
     <div
       v-else
       role="status"

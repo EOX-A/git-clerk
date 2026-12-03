@@ -1,3 +1,7 @@
+/**
+ * Barrel exports for v2 file workspace, tab strip, drawer, recursive branch
+ * file tree, inline tree editors/dialogs, changed-file list, icons, and placeholders.
+ */
 export { default as FileWorkspace } from "./FileWorkspace.vue";
 export { default as FileTabs } from "./FileTabs.vue";
 export { default as FileDrawer } from "./FileDrawer.vue";

@@ -5,11 +5,15 @@ import useGitStore from "@/stores/git.js";
 import useSessionsStore from "@/stores/sessions.js";
 
 import { chatDraftIdentity, chatOutputPath } from "@/helpers/chat-output.js";
+
 defineEmits(["cancel"]);
 const props = defineProps({ blankOutput: { type: String, default: null } });
+
 const router = useRouter();
 const gitStore = useGitStore();
 const sessionsStore = useSessionsStore();
+
+// Block manual session creation when the broker reports no push permission on the repository.
 const readOnlyRepo = computed(
   () => gitStore.context?.repository?.permissions?.push === false,
 );
@@ -19,32 +23,50 @@ const name = ref(""),
   busy = ref(false),
   error = ref(""),
   progress = ref("");
+
+// Persist attempt state across retries so lost responses reconcile against the same branch slug and initial file map.
 const attempt = {};
 let initialFiles;
 const started = ref(false);
 const created = ref(null);
+
 const allowed = computed(
   () =>
     !readOnlyRepo.value &&
     Boolean(name.value.trim()) &&
     name.value.trim().length <= 256,
 );
+
 defineExpose({ busy });
+
+/**
+ * Create a new draft session PR via the sessions store (including an optional
+ * blank narrative output file), preserving `attempt` across retries and routing
+ * to the created session on success.
+ *
+ * @returns {Promise<void>}
+ */
 const createMethod = async () => {
   if (busy.value || !allowed.value) return;
+
   busy.value = true;
   error.value = "";
+
   try {
+    // Generate the initial blank file path once before the first attempt locks in the title and branch slug.
     if (props.blankOutput && !attempt.title) {
       const { id } = chatDraftIdentity(name.value, "narrative");
       initialFiles = { [chatOutputPath(props.blankOutput, null, id)]: "" };
     }
+
+    // Reuse `created.value` if the PR was already created on a previous attempt whose route push was blocked.
     created.value ||= await sessionsStore.createSession(
       name.value,
       attempt,
       (text) => (progress.value = text),
       initialFiles,
     );
+
     progress.value = "Opening your session…";
     const failure = await router.push({
       name: "session",
@@ -56,6 +78,7 @@ const createMethod = async () => {
         "Your session was created. Click Open session to try opening it again.";
       return;
     }
+
     snackbar.value = {
       text: "Session created",
       description: created.value.title,
@@ -73,35 +96,57 @@ const createMethod = async () => {
         "Could not create the session. Check the Git broker connection and retry.";
   } finally {
     busy.value = false;
+    // Lock the name input once an attempt has recorded a title so retries reconcile the same branch.
     started.value = Boolean(attempt.title);
   }
 };
+
+/**
+ * Prevent navigating away while a session creation request is in flight, except
+ * when routing directly to the newly created session PR itself.
+ *
+ * @param {import("vue-router").RouteLocationNormalized} to - Target route being navigated to.
+ * @returns {boolean} True when navigation is permitted, false while creation is busy.
+ */
 const canNavigate = (to) =>
   !busy.value ||
   (to.name === "session" &&
     Number(to.params.sessionNumber) === created.value?.number);
+
 onBeforeRouteLeave(canNavigate);
 onBeforeRouteUpdate(canNavigate);
+
+/**
+ * Warn the user via the native browser prompt if they close or reload the tab
+ * while a session creation request is actively running.
+ *
+ * @param {BeforeUnloadEvent} event - Window beforeunload event.
+ * @returns {void}
+ */
 const unloadMethod = (event) => {
   if (busy.value) {
     event.preventDefault();
     event.returnValue = "";
   }
 };
+
 onMounted(() => {
   if (!props.blankOutput) input.value?.focus();
   window.addEventListener("beforeunload", unloadMethod);
 });
+
 onUnmounted(() => window.removeEventListener("beforeunload", unloadMethod));
 </script>
 
 <template>
+  <!-- Manual session creation form (inline view or blank-narrative modal content) -->
   <form
     :class="{ 'space-y-5': !blankOutput }"
     aria-labelledby="create-session-title"
     :aria-busy="busy"
     @submit.prevent="createMethod"
   >
+    <!-- Form heading and explanatory subtitle -->
     <header>
       <h2
         v-if="blankOutput"
@@ -128,6 +173,8 @@ onUnmounted(() => window.removeEventListener("beforeunload", unloadMethod));
         Group your file changes in a draft session, then submit them for review.
       </p>
     </header>
+
+    <!-- Session name text field (locked after the first attempt starts to preserve retry reconciliation) -->
     <div :class="{ 'mt-5': blankOutput }">
       <label for="new-session-name" class="block text-ui font-medium"
         >Session name</label
@@ -146,6 +193,8 @@ onUnmounted(() => window.removeEventListener("beforeunload", unloadMethod));
         class="mt-1.5 w-full rounded-lg border border-border bg-bg px-3 py-2 text-ui disabled:opacity-60"
       />
     </div>
+
+    <!-- Read-only repository permission warning -->
     <p
       v-if="readOnlyRepo"
       role="status"
@@ -154,6 +203,8 @@ onUnmounted(() => window.removeEventListener("beforeunload", unloadMethod));
       This repository is read-only for your current Git broker credentials. You
       cannot create a new session.
     </p>
+
+    <!-- Live creation progress status with spinner -->
     <p
       v-if="busy"
       role="status"
@@ -164,9 +215,13 @@ onUnmounted(() => window.removeEventListener("beforeunload", unloadMethod));
         class="size-3.5 rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
       />{{ progress }}
     </p>
+
+    <!-- Error message alert -->
     <p v-if="error" role="alert" class="mt-3 text-ui text-closed">
       {{ error }}
     </p>
+
+    <!-- Submit / Retry / Open session and modal Cancel action buttons -->
     <div :class="blankOutput && 'mt-6 flex justify-end gap-2'">
       <button
         v-if="blankOutput"

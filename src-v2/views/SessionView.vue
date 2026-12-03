@@ -64,12 +64,26 @@ const floatingOnMobile = computed(
   () => temporaryMobile.value && mobileView.value === "files",
 );
 const expandButton = ref(null);
+
+/**
+ * Collapse the session chat panel into a floating pill button (and switch narrow
+ * mobile viewports to the Files view), moving focus to the expand pill.
+ *
+ * @returns {Promise<void>}
+ */
 const minimizeChatMethod = async () => {
   collapsed.value = true;
   if (narrow.value) mobileView.value = "files";
   await nextTick();
   expandButton.value?.focus();
 };
+
+/**
+ * Expand a minimized chat pill back into the full chat panel and focus its
+ * minimize control.
+ *
+ * @returns {Promise<void>}
+ */
 const expandChatMethod = async () => {
   collapsed.value = false;
   if (narrow.value && !newSession.value) mobileView.value = "chat";
@@ -78,15 +92,22 @@ const expandChatMethod = async () => {
     ?.querySelector('[aria-label="Minimize chat"]')
     ?.focus();
 };
+
+// Keep narrow viewports on the Files view if the chat panel was already minimized before resizing.
 watch(narrow, (isNarrow) => {
   if (isNarrow && collapsed.value) mobileView.value = "files";
 });
+
 const chatStore = useChatStore();
 const conversation = shallowRef(chatStore.createConversation());
 const chat = computed(() => conversation.value.state);
+
+// Render the centered NewSessionView starter until the first prompt turn begins.
 const starter = computed(
   () => newSession.value && !chat.value.busy && !chat.value.messages.length,
 );
+
+// Format the parallel-generated draft title using the preset PR title template once identity arrives.
 const draftTitle = computed(() => {
   const identity = chat.value.draftIdentity;
   const username = brokerGitUsername(gitStore.context);
@@ -98,6 +119,8 @@ const messages = computed(() => chat.value.messages);
 const readOnlyRepo = computed(
   () => gitStore.context?.repository?.permissions?.push === false,
 );
+
+// Explain why chat sending is temporarily blocked (read-only repo, active tree operation, or unsaved editor changes).
 const blockedReason = computed(() =>
   newSession.value && readOnlyRepo.value
     ? "This repository is read-only for your current Git broker credentials. You cannot start a new session or save changes."
@@ -107,10 +130,21 @@ const blockedReason = computed(() =>
         ? "Save or discard your file edits before asking for another change."
         : "",
 );
+
+/**
+ * Submit a prompt payload to the active conversation, registering a temporary
+ * `?draft=` query ID on the first new-session send and revealing the mobile file preview.
+ *
+ * @param {{ text: string, model?: string, attachments?: File[] }} payload - Outgoing composer message, model, and attachments.
+ * @returns {boolean} True when the turn was accepted and started, false when blocked or invalid.
+ */
 const sendMethod = (payload) => {
   if (blockedReason.value || (!newSession.value && !session.value?.canEdit))
     return false;
+
   const accepted = conversation.value.sendMethod(payload, session.value);
+
+  // Register a local draft UUID in the URL so the in-progress temporary session survives in-app navigation.
   if (accepted && newSession.value && !route.query.draft) {
     const draft = chatStore.registerDraft(conversation.value, payload.text);
     void router.replace({
@@ -118,20 +152,37 @@ const sendMethod = (payload) => {
       query: { ...route.query, draft },
     });
   }
+
+  // On narrow viewports, collapse the new-session chat into a pill so the streaming file preview is visible.
   if (accepted && newSession.value && narrow.value) {
     collapsed.value = true;
     mobileView.value = "files";
   }
+
   return accepted;
 };
+
+/**
+ * Retry publishing a pending AI draft when the workspace is editable and has no unsaved manual file edits.
+ *
+ * @returns {void}
+ */
 const retryChatMethod = () => {
   if (!blockedReason.value && (newSession.value || session.value?.canEdit))
     conversation.value.retryMethod();
 };
+
+/**
+ * Transition the temporary new-session route to the newly published PR session
+ * route (`/:sessionNumber`), keeping the preview visible if navigation is blocked.
+ *
+ * @returns {Promise<void>}
+ */
 const openPublishedMethod = async () => {
   const source = chat.value;
   const number = source.publication?.session.number;
   if (!number) return;
+
   try {
     if (
       !(await router.replace({
@@ -143,8 +194,11 @@ const openPublishedMethod = async () => {
   } catch {
     // Keep the preview visible if navigation fails after a successful save.
   }
+
   source.error = "The files were saved. Open the session to continue.";
 };
+
+// Automatically route from the temporary new-session preview to `/:sessionNumber` once initial publication finishes.
 watch(
   () => [chat.value.completed, chat.value.busy],
   () => {
@@ -152,6 +206,8 @@ watch(
       void openPublishedMethod();
   },
 );
+
+// Apply verified PR details directly from a completed chat publication without issuing a redundant foreground fetch.
 watch(
   () => chat.value.completed,
   () => {
@@ -166,23 +222,40 @@ watch(
   },
 );
 
+// Cancel any in-flight AI generation if the session transitions to read-only (closed or merged).
 watch(
   () => session.value?.canEdit,
   (editable) => {
     if (editable === false) conversation.value.cancelMethod();
   },
 );
+
+/**
+ * Warn the user via the native browser `beforeunload` dialog if any chat turn
+ * or temporary draft is still unfinished when closing or reloading the tab.
+ *
+ * @param {BeforeUnloadEvent} event - Browser beforeunload event.
+ * @returns {void}
+ */
 const chatUnloadMethod = (event) => {
   if (chatStore.hasUnfinishedWork()) {
     event.preventDefault();
     event.returnValue = "";
   }
 };
+
 let requestID = 0;
 let controller;
 let refreshTimer;
 let loading = false;
 
+/**
+ * Fetch full PR session details for the current route parameter, aborting any
+ * older request and preserving the mounted workspace during background refreshes.
+ *
+ * @param {boolean} [refresh=false] - True to keep the current `session` ref mounted while refreshing metadata.
+ * @returns {Promise<void>}
+ */
 const querySessionDetailsMethod = async (refresh = false) => {
   const currentRequest = ++requestID;
   controller?.abort();
@@ -190,6 +263,7 @@ const querySessionDetailsMethod = async (refresh = false) => {
   if (!refresh) session.value = null;
   error.value = "";
   loading = true;
+
   try {
     const data = await sessionsStore.getSession(
       Number(route.params.sessionNumber),
@@ -205,7 +279,19 @@ const querySessionDetailsMethod = async (refresh = false) => {
   }
 };
 
+/**
+ * Refresh the current session's PR details in place after file saves or topbar actions.
+ *
+ * @returns {Promise<void>}
+ */
 const refreshSessionMethod = () => querySessionDetailsMethod(true);
+
+/**
+ * Poll active (`"draft"` or `"open"`) session metadata every 30 seconds and on
+ * window focus while the document tab is visible and no foreground load is running.
+ *
+ * @returns {void}
+ */
 const backgroundRefreshMethod = () => {
   if (
     !loading &&
@@ -216,6 +302,13 @@ const backgroundRefreshMethod = () => {
     refreshSessionMethod();
 };
 
+/**
+ * Reveal the file workspace (switching mobile viewports to `"files"`) and open
+ * the requested file tab when a path is clicked in a chat card.
+ *
+ * @param {string} path - Workspace-relative file path to open in `FileWorkspace`.
+ * @returns {void}
+ */
 const handleOpenFileMethod = (path) => {
   if (narrow.value) mobileView.value = "files";
   nextTick(() => {
@@ -223,6 +316,12 @@ const handleOpenFileMethod = (path) => {
   });
 };
 
+/**
+ * Reveal the file workspace and open its Changes drawer tab when triggered
+ * from the session welcome card in chat.
+ *
+ * @returns {void}
+ */
 const handleOpenChangesMethod = () => {
   if (narrow.value) mobileView.value = "files";
   nextTick(() => {
@@ -230,6 +329,7 @@ const handleOpenChangesMethod = () => {
   });
 };
 
+// Reconcile the active conversation, workspace key, and PR details across route, scope, and temporary draft transitions.
 watch(
   [
     () => route.params.sessionNumber,
@@ -240,11 +340,13 @@ watch(
   async ([number, , , draftId], [previousNumber, previousScope] = []) => {
     const previous = conversation.value;
     const draft = !number && draftId ? chatStore.findDraft(draftId) : null;
+
     if (!number && draftId && !draft) {
       // Temporary chats belong to this tab. A stale link opens a fresh composer.
       void router.replace({ name: "new-session" });
       return;
     }
+
     const savedNumber = draft?.conversation.state.publication?.session.number;
     if (savedNumber) {
       // History may still contain the local draft URL after a background save.
@@ -254,11 +356,14 @@ watch(
       });
       return;
     }
+
     conversation.value = number
       ? chatStore.getConversation(Number(number))
       : draft?.conversation || chatStore.createConversation();
     const published = conversation.value.state.publication?.session;
+
     if (draft && previous === conversation.value) return;
+
     if (
       previousScope &&
       !previousNumber &&
@@ -271,14 +376,17 @@ watch(
       previous.state.previewFiles = [];
       return;
     }
+
     const request = ++requestID;
     controller?.abort();
     loading = false;
     connecting.value = false;
     workspaceKey.value++;
+
     if (published?.number === Number(number)) {
       conversation.value.state.previewFiles = [];
     }
+
     resetMethod();
     collapsed.value = Boolean(
       number && router.options.history.state.manualSession,
@@ -287,10 +395,12 @@ watch(
     fileOperationPending.value = false;
     session.value = null;
     error.value = "";
+
     if (number) {
       await querySessionDetailsMethod();
       return;
     }
+
     connecting.value = true;
     try {
       await sessionsStore.ensureConnected();
@@ -302,6 +412,8 @@ watch(
   },
   { immediate: true },
 );
+
+// Synchronize the active session ref when sidebar actions update full PR details in the sessions store.
 watch(
   () =>
     sessionsStore.sessions.find(
@@ -332,6 +444,7 @@ onUnmounted(() => {
 
 <template>
   <section class="relative flex h-full min-h-0 flex-col overflow-hidden">
+    <!-- Centered new-session AI prompt and manual creation starter before the first turn starts -->
     <NewSessionView
       v-if="starter"
       :key="workspaceKey"
@@ -339,6 +452,8 @@ onUnmounted(() => {
       :error="chat.error"
       :on-send="sendMethod"
     />
+
+    <!-- Two-line PR session header with status/check chips, mobile Chat/Files switcher, and session actions -->
     <SessionTopbar
       v-else
       :key="`topbar-${workspaceKey}`"
@@ -358,6 +473,8 @@ onUnmounted(() => {
         }
       "
     />
+
+    <!-- Session details load error banner with Retry action -->
     <div v-if="error" class="shrink-0 px-6 py-3">
       <p role="alert">{{ error }}</p>
       <button
@@ -368,6 +485,7 @@ onUnmounted(() => {
         Retry
       </button>
     </div>
+
     <!-- Keep both panels mounted across layout changes to retain drafts and tabs. -->
     <div
       v-if="!starter && (session || newSession)"
@@ -375,6 +493,7 @@ onUnmounted(() => {
       ref="workspaceContainer"
       class="relative flex min-h-0 flex-1 overflow-hidden"
     >
+      <!-- Docked, floating, or minimized session chat container -->
       <aside
         v-show="
           chatConfig.enabled &&
@@ -395,6 +514,7 @@ onUnmounted(() => {
         "
         class="flex min-h-0 min-w-0 flex-col bg-elev"
       >
+        <!-- Minimized floating pill button to re-expand the chat panel -->
         <button
           v-if="collapsed"
           ref="expandButton"
@@ -405,10 +525,14 @@ onUnmounted(() => {
         >
           {{ chatConfig.preset.ui.panelTitle }}
         </button>
+
+        <!-- Eight-direction resize handles when the chat panel is floating on desktop -->
         <ChatResizeHandles
           v-if="mode === 'floating' && !collapsed"
           :on-resize="startResizeMethod"
         />
+
+        <!-- Main interactive chat message timeline, progress indicator, and composer -->
         <ChatPanel
           :mode="
             temporaryMobile ? (floatingOnMobile ? 'floating' : 'docked') : mode
@@ -444,6 +568,7 @@ onUnmounted(() => {
           :on-open-changes="handleOpenChangesMethod"
           :on-send="sendMethod"
         >
+          <!-- Fallback navigation link if automatic routing after initial publication is interrupted -->
           <template
             v-if="newSession && chat.completed && !chat.busy"
             #after-progress
@@ -458,6 +583,8 @@ onUnmounted(() => {
           </template>
         </ChatPanel>
       </aside>
+
+      <!-- Vertical resize splitter between docked chat and the file workspace -->
       <div
         v-if="chatConfig.enabled && mode === 'docked' && !collapsed"
         role="separator"
@@ -476,6 +603,8 @@ onUnmounted(() => {
       >
         <span class="h-full w-px bg-border-soft" />
       </div>
+
+      <!-- Persistent file browser, editor, preview split, and diff workspace -->
       <div
         v-show="!chatConfig.enabled || !narrow || mobileView === 'files'"
         :inert="(!newSession && chat.busy) || undefined"

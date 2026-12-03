@@ -12,15 +12,34 @@ import { gitBlobSha } from "../helpers/file-publication.js";
 import { getChatConfig } from "../helpers/chat-config.js";
 import { chatPrTitle } from "../helpers/chat-output.js";
 
+/**
+ * Build the default Markdown PR description for an AI-generated draft session,
+ * appending a bulleted list of published file paths when present.
+ *
+ * @param {string} [baseBody] - Configured PR body template from `chat.publishing.prBody`.
+ * @param {string[]} [filePaths=[]] - Repository-relative file paths included in the publication.
+ * @returns {string} Formatted Markdown pull request body.
+ */
 function formatChatPrBody(baseBody, filePaths = []) {
   const base =
     baseBody?.trim() ||
     "## Summary\n\nDraft changes prepared in Git Clerk.\n\n## Notes\n\n- Review the modified files and metadata before merging.";
   if (!filePaths.length) return base;
+
   const fileList = filePaths.map((path) => `- \`${path}\``).join("\n");
   return `${base}\n\n### Files\n\n${fileList}`;
 }
 
+/**
+ * Publish an AI-generated file bundle to a new draft PR or an existing session
+ * branch via the Git broker, reconciling uncertain writes without replaying commits.
+ *
+ * @param {Object} context - Initialized Git broker client context with repository and user profile.
+ * @param {{ draft: { title: string, id?: string }, staged_files: Record<string, any> }} bundle - Validated draft bundle to commit.
+ * @param {Object} [attempt={}] - Mutable retry state tracking draft creation, pre-write SHA, and uncertain saves across retries.
+ * @param {Object | null} [session] - Existing open PR session to update, or null/undefined to create a new draft PR.
+ * @returns {Promise<{ session: Object, beforeSha: string, commitSha: string, files: Array<{ path: string }>, documents: Record<string, Object> }>} Verified session details, commit SHAs, and serialized document records for immediate workspace hydration.
+ */
 export async function publishChatFiles(context, bundle, attempt = {}, session) {
   const config = getChatConfig();
   if (
@@ -28,6 +47,8 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
     (session && !config.publishing.updateExistingSession)
   )
     throw new Error("Chat publishing is disabled for this operation.");
+
+  // Refuse writes to closed/merged sessions or branches targeting the base/default branch directly.
   if (
     session &&
     (!session.canEdit ||
@@ -44,6 +65,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
       "This repository is read-only for your current Git broker credentials.",
     );
 
+  // Validate repository-relative paths and serialize non-string JSON objects with 2-space indentation.
   const entries = checkDraftFiles(bundle);
   const files = Object.fromEntries(
     entries.map(([path, content]) => [
@@ -57,15 +79,19 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
     config.publishing.prBody,
     Object.keys(files),
   );
+
+  // Pin the retry attempt to the exact repository and session so cross-session retries cannot collide.
   const target = `${context.repository.repo}:${session?.number ?? "new"}:${session?.branch ?? ""}`;
   if (attempt.target && attempt.target !== target)
     throw new Error("Return to the original session to retry this save.");
   attempt.target = target;
 
+  // Separate draft PR creation from file publishing so retries reuse the created PR instead of opening duplicates.
   if (!session && !attempt.draftSession) {
     brokerAuthor(context);
     const username = brokerGitUsername(context);
     attempt.creation ||= {};
+
     try {
       // The broker's initial_files only creates files. Publish also handles updates.
       attempt.draftSession = await createDraftSession(
@@ -84,6 +110,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
       throw error;
     }
   }
+
   const targetSession = session || attempt.draftSession;
   if (!session) {
     attempt.requested = true;
@@ -103,9 +130,11 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
       throw new Error("The broker did not confirm the expected draft session.");
   }
 
+  // Commit the staged files through /publish unless a previous attempt left an uncertain 5xx/network result to reconcile.
   if (!attempt.result && !attempt.uncertain) {
     attempt.requested = true;
     attempt.beforeSha = targetSession.headSha;
+
     try {
       const result = await publishGitBundle(
         context,
@@ -121,6 +150,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
         },
         targetSession,
       );
+
       if (
         !result.commit_sha ||
         result.branch !== targetSession.branch ||
@@ -129,6 +159,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
         throw new Error(
           "The broker did not confirm the expected session and commit.",
         );
+
       attempt.result = result;
     } catch (error) {
       attempt.uncertain = !error.status || error.status >= 500;
@@ -136,6 +167,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
       if (!attempt.uncertain) throw error;
     }
   }
+
   if (!attempt.result && attempt.uncertain) {
     // A failed publish response can arrive after the commit landed. Read back before reporting success.
     const saved = await sessionDetails(context, targetSession.number);
@@ -148,12 +180,15 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
       throw new Error(
         "The broker has not confirmed the previous save. Refresh the session or inspect the repository before retrying.",
       );
+
+    // Verify that every staged file on the branch matches the exact attempted contents before treating the save as confirmed.
     for (const [path, text] of Object.entries(files)) {
       if ((await fileContent(context, saved, path)).text !== text)
         throw new Error(
           "The session does not match the attempted save. Refresh it before making more edits.",
         );
     }
+
     attempt.result = {
       pr_number: saved.number,
       commit_sha: saved.headSha,
@@ -161,11 +196,13 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
     };
     attempt.session = saved;
   }
+
   const {
     pr_number: number,
     commit_sha: commitSha,
     files_committed: committed,
   } = attempt.result;
+
   const published = attempt.session || (await sessionDetails(context, number));
   if (
     published.branch !== targetSession.branch ||
@@ -175,6 +212,8 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
     throw new Error(
       "The session no longer matches the confirmed save. Refresh the session to see its current state.",
     );
+
+  // Compute or reuse Git blob SHAs for all committed files so clean open editor tabs can hydrate without re-fetching.
   const documents = Object.fromEntries(
     await Promise.all(
       Object.entries(files).map(async ([path, text]) => [
@@ -190,6 +229,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
       ]),
     ),
   );
+
   return {
     session: published,
     beforeSha: attempt.result.base_commit_sha || attempt.beforeSha,

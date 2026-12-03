@@ -10,9 +10,11 @@ import ChatMessageList from "./ChatMessageList.vue";
 import ChatProgress from "./ChatProgress.vue";
 import ChatSessionWelcome from "./ChatSessionWelcome.vue";
 import { getChatConfig } from "@/helpers/chat-config.js";
+
 const chatConfig = getChatConfig();
 const chatStore = useChatStore();
 const gitStore = useGitStore();
+
 const isRepoReadOnly = computed(
   () => gitStore.context?.repository?.permissions?.push === false,
 );
@@ -74,17 +76,35 @@ const props = defineProps({
 
 const scroller = ref(null);
 const pinned = ref(true);
+
+// Keep the scroller pinned to the bottom during asynchronous Markdown growth while the reader is already at the bottom.
 const messageContent = useChatAutoscroll(
   scroller,
   computed(() => pinned.value && props.messages.length > 0),
 );
 const { isScrolling, scrollMethod } = useScrollbar();
+
+/**
+ * Update the temporary scrollbar-visible state and check whether the reader is
+ * within 48 px of the bottom so incoming stream chunks only autoscroll when pinned.
+ *
+ * @returns {void}
+ */
 const scrollMessagesMethod = () => {
   scrollMethod();
   const element = scroller.value;
+
+  // Treat positions within 48 px of the bottom edge as pinned for live autoscrolling.
   pinned.value =
     element.scrollHeight - element.scrollTop - element.clientHeight < 48;
 };
+
+/**
+ * Scroll the conversation log to the latest message after the DOM updates, or
+ * reset to top when the conversation is empty.
+ *
+ * @returns {Promise<void>}
+ */
 const scrollBottomMethod = async () => {
   await nextTick();
   if (scroller.value)
@@ -92,6 +112,8 @@ const scrollBottomMethod = async () => {
       ? scroller.value.scrollHeight
       : 0;
 };
+
+// Autoscroll when a new user message is sent or when the latest message grows while pinned to the bottom.
 watch(
   () => [
     props.messages.at(-1)?.id,
@@ -103,12 +125,15 @@ watch(
       scrollBottomMethod();
   },
 );
+
+// Preserve bottom scroll alignment when switching between floating, docked, and mobile panel modes.
 watch(
   () => [props.mode, props.active],
   () => {
     if (pinned.value) scrollBottomMethod();
   },
 );
+
 onMounted(scrollBottomMethod);
 
 const isClosed = computed(() =>
@@ -118,10 +143,19 @@ const isReadOnly = computed(
   () => isClosed.value || props.session?.canEdit === false,
 );
 
+/**
+ * Start a floating-panel drag operation when the user presses down on the
+ * header bar outside of interactive action buttons.
+ *
+ * @param {PointerEvent} event - Pointerdown event on the chat header bar.
+ * @returns {void}
+ */
 const headerPointerDownMethod = (event) => {
   if (props.mode !== "floating") return;
+
   // Ignore clicks on buttons/interactive elements inside the header
   if (event.target.closest("button, a, input, textarea")) return;
+
   props.onDragStart?.(event);
 };
 </script>
@@ -130,7 +164,7 @@ const headerPointerDownMethod = (event) => {
   <div
     class="flex h-full w-full min-h-0 flex-col overflow-hidden rounded-[inherit] bg-elev"
   >
-    <!-- Header bar -->
+    <!-- Header bar with drag handle and dock / float / minimize controls -->
     <div
       :title="mode === 'floating' && onDragStart ? 'Drag to move' : undefined"
       :class="
@@ -146,6 +180,8 @@ const headerPointerDownMethod = (event) => {
       >
         {{ chatConfig.preset.ui.panelTitle }}
       </span>
+
+      <!-- Dock or expand toggle when floating -->
       <button
         v-if="mode === 'floating'"
         data-chat-mode-button
@@ -161,6 +197,8 @@ const headerPointerDownMethod = (event) => {
           class="size-4"
         />
       </button>
+
+      <!-- Float-over-workspace toggle when docked -->
       <button
         v-else-if="mode === 'docked'"
         data-chat-mode-button
@@ -172,6 +210,8 @@ const headerPointerDownMethod = (event) => {
       >
         <ChatIcon name="pip" class="size-4" />
       </button>
+
+      <!-- Minimize chat panel button -->
       <button
         type="button"
         aria-label="Minimize chat"
@@ -197,11 +237,14 @@ const headerPointerDownMethod = (event) => {
         ref="messageContent"
         class="mx-auto flex min-w-0 max-w-[744px] flex-col gap-5 px-6 py-5.5"
       >
+        <!-- Presentation-only PR summary greeting when an existing session has no in-memory messages -->
         <ChatSessionWelcome
           v-if="!messages.length && session"
           :session="session"
           :on-open-changes="onOpenChanges"
         />
+
+        <!-- Active conversation timeline -->
         <ChatMessageList
           v-else
           :messages="messages"
@@ -213,7 +256,7 @@ const headerPointerDownMethod = (event) => {
     <!-- Bottom: Composer or Read-Only Banner -->
     <div class="max-h-[65%] shrink-0 overflow-y-auto px-4 pt-0 pb-5 sm:px-6">
       <div class="mx-auto flex max-w-[696px] flex-col gap-2">
-        <!-- Read-Only Banner -->
+        <!-- Read-Only Banner for closed, merged, or non-writable sessions -->
         <div
           v-if="isReadOnly"
           :class="
@@ -258,6 +301,7 @@ const headerPointerDownMethod = (event) => {
           </button>
         </div>
 
+        <!-- Step progress indicator, Stop button, and Retry / manual publish actions -->
         <ChatProgress
           v-if="!isReadOnly"
           :existing-session="Boolean(session)"
@@ -270,7 +314,11 @@ const headerPointerDownMethod = (event) => {
           :on-retry="onRetry"
           :on-stop="onStop"
         />
+
+        <!-- Optional slot after progress controls -->
         <slot name="after-progress" />
+
+        <!-- Status notice when chat sending is temporarily blocked (e.g. unsaved manual file edits) -->
         <p
           v-if="!isReadOnly && blockedReason"
           role="status"
@@ -278,6 +326,8 @@ const headerPointerDownMethod = (event) => {
         >
           {{ blockedReason }}
         </p>
+
+        <!-- Follow-up message composer -->
         <ChatComposer
           v-if="!isReadOnly"
           :placeholder="chatConfig.preset.ui.followUpPlaceholder"

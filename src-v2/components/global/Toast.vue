@@ -3,20 +3,44 @@ import { inject, onUnmounted, watch } from "vue";
 
 const snackbar = inject("set-snackbar");
 let timer;
+
+/**
+ * Clear the active auto-dismiss timeout so the toast remains visible while
+ * hovered, focused, or being torn down.
+ *
+ * @returns {void}
+ */
 const pauseMethod = () => window.clearTimeout(timer);
+
+/**
+ * Cancel any pending timer and dismiss the active toast notification by resetting
+ * the injected `set-snackbar` ref to `false`.
+ *
+ * @returns {void}
+ */
 const closeMethod = () => {
   pauseMethod();
   snackbar.value = false;
 };
+
+/**
+ * Restart the 3.5-second auto-dismiss timer whenever a toast is shown or when
+ * pointer hover and keyboard focus leave the notification card.
+ *
+ * @returns {void}
+ */
 const resumeMethod = () => {
+  // Always clear any existing timeout before scheduling a fresh countdown.
   pauseMethod();
   if (snackbar.value) timer = window.setTimeout(closeMethod, 3500);
 };
+
 watch(snackbar, resumeMethod);
 onUnmounted(pauseMethod);
 </script>
 
 <template>
+  <!-- Polite live region anchored to the bottom-right viewport corner -->
   <div
     role="status"
     aria-live="polite"
@@ -29,6 +53,7 @@ onUnmounted(pauseMethod);
       leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
       leave-to-class="translate-y-2 opacity-0"
     >
+      <!-- Toast card: pauses auto-dismiss on pointer hover or keyboard focus -->
       <div
         v-if="snackbar"
         class="pointer-events-auto flex items-start gap-3 rounded-xl border border-border-soft bg-elev p-3.5 shadow-floating"
@@ -37,6 +62,7 @@ onUnmounted(pauseMethod);
         @focusin="pauseMethod"
         @focusout="resumeMethod"
       >
+        <!-- Status badge icon (error alert vs. success checkmark) -->
         <span
           :class="
             snackbar.status === 'error'
@@ -60,6 +86,8 @@ onUnmounted(pauseMethod);
             <path v-else d="m8 12 2.5 2.5L16 9" />
           </svg>
         </span>
+
+        <!-- Primary notification message and optional monospace description -->
         <div class="min-w-0 flex-1 self-center">
           <p class="text-ui font-semibold text-text">{{ snackbar.text }}</p>
           <p
@@ -70,6 +98,8 @@ onUnmounted(pauseMethod);
             {{ snackbar.description }}
           </p>
         </div>
+
+        <!-- Manual dismiss button -->
         <button
           type="button"
           aria-label="Dismiss notification"

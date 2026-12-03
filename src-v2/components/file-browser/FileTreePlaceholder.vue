@@ -1,4 +1,8 @@
 <script setup>
+/**
+ * Non-interactive skeleton tree rows mirroring nested folder and file
+ * indentation while branch root or lazy subfolder entries are loading.
+ */
 import FileIcon from "./FileIcon.vue";
 
 defineProps({
@@ -6,6 +10,8 @@ defineProps({
   compact: Boolean,
   label: { type: String, default: "Loading branch files" },
 });
+
+// Predefined nested folder/file skeleton geometry (compact mode slices the first 4 rows for lazy subfolder loads).
 const rows = [
   { depth: 0, folder: true, expanded: true, width: "45%" },
   { depth: 1, folder: true, expanded: true, width: "38%" },
@@ -21,7 +27,9 @@ const rows = [
 </script>
 
 <template>
+  <!-- Accessible status wrapper announcing root or subfolder loading -->
   <div role="status" :aria-label="label">
+    <!-- Indented placeholder rows with folder/file icons and shimmer bars -->
     <div
       v-for="(row, index) in compact ? rows.slice(0, 4) : rows"
       :key="index"

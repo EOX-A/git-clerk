@@ -1,4 +1,9 @@
 <script setup>
+/**
+ * Streaming and static Markdown renderer for assistant replies, wrapping
+ * `vue-stream-markdown` with Git Clerk's color tokens, URL security policy,
+ * and an inline activity wave while a response is streaming.
+ */
 import { ref } from "vue";
 import { Markdown } from "vue-stream-markdown";
 import ChatActivity from "./ChatActivity.vue";
@@ -14,6 +19,7 @@ defineProps({
   revealing: Boolean,
   activity: { type: String, default: "" },
 });
+
 const container = ref(null);
 </script>
 
@@ -22,6 +28,7 @@ const container = ref(null);
     ref="container"
     class="chat-markdown min-w-0 text-sm leading-[22px] text-text"
   >
+    <!-- Hardened Markdown body with caret disabled so it does not flash beside ChatActivity -->
     <Markdown
       :content="text"
       :mode="streaming || revealing ? 'streaming' : 'static'"
@@ -45,6 +52,8 @@ const container = ref(null);
       :link-options="{ favicon: false }"
       locale="en-US"
     />
+
+    <!-- Live streaming status row with three-bar wave indicator -->
     <span
       v-if="streaming"
       role="status"

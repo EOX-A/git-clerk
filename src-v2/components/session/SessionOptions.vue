@@ -10,6 +10,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
   label: { type: String, default: "Session options" },
 });
+
 const {
   open,
   area,
@@ -20,9 +21,18 @@ const {
   blurMethod,
   keyMethod,
 } = useOptionsMenu();
+
 const menuId = computed(
   () => `session-options-${props.session?.number ?? "pending"}`,
 );
+
+/**
+ * Close the session options dropdown menu and invoke the parent `onAction`
+ * callback with the chosen action identifier (`"rename"` or `"delete"`).
+ *
+ * @param {string} action - Selected session action identifier.
+ * @returns {void}
+ */
 const actionMethod = (action) => {
   closeMethod();
   props.onAction(action);
@@ -31,6 +41,7 @@ const actionMethod = (action) => {
 
 <template>
   <div ref="area" class="relative shrink-0" @focusout="blurMethod">
+    <!-- Options menu trigger (compact row hover button or topbar bordered button) -->
     <button
       ref="trigger"
       type="button"
@@ -59,6 +70,8 @@ const actionMethod = (action) => {
         :class="compact ? 'size-4' : ''"
       />
     </button>
+
+    <!-- Dropdown action menu (Rename session, View session on provider, Delete session) -->
     <div
       v-if="open && session"
       :id="menuId"
@@ -68,6 +81,7 @@ const actionMethod = (action) => {
       class="absolute top-full right-0 z-40 mt-1.5 w-[188px] rounded-xl border border-border-soft bg-elev p-1.5 shadow-menu"
       @keydown="keyMethod"
     >
+      <!-- Rename session item (gated by session.canManage) -->
       <button
         type="button"
         role="menuitem"
@@ -77,6 +91,8 @@ const actionMethod = (action) => {
       >
         <SessionIcon name="edit" class="size-[15px]" />Rename session
       </button>
+
+      <!-- External link to the pull request on GitHub or the configured provider -->
       <a
         role="menuitem"
         :href="session.url"
@@ -86,7 +102,10 @@ const actionMethod = (action) => {
         @click="closeMethod()"
         ><SessionIcon name="external" class="size-[15px]" />View session</a
       >
+
       <div role="separator" class="my-1 border-t border-border-soft"></div>
+
+      <!-- Destructive Delete session item (gated by session.canDelete) -->
       <button
         type="button"
         role="menuitem"

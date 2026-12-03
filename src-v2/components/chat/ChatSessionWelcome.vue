@@ -1,4 +1,9 @@
 <script setup>
+/**
+ * Presentation-only greeting and live PR summary card shown when opening an
+ * existing session that has no in-memory chat messages; never stored in history
+ * or sent to the AI backend.
+ */
 import { computed } from "vue";
 import ChatIcon from "./ChatIcon.vue";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
@@ -6,12 +11,14 @@ import { formatSessionDate } from "@/helpers/session-date.js";
 import { sessionChecks } from "@/helpers/session-checks.js";
 import { chatPullRequestUrl } from "@/helpers/chat-markdown.js";
 import { getChatConfig } from "@/helpers/chat-config.js";
+
 const ui = getChatConfig().preset.ui;
 
 const props = defineProps({
   session: { type: Object, required: true },
   onOpenChanges: { type: Function, default: null },
 });
+
 const status = computed(() => SESSION_STATUS[sessionTag(props.session)]);
 const checks = computed(() => sessionChecks(props.session));
 const url = computed(() => chatPullRequestUrl(props.session));
@@ -21,10 +28,13 @@ const updated = computed(() => formatSessionDate(props.session.updatedAt));
 
 <template>
   <div class="relative min-w-0 pl-[22px]">
+    <!-- Timeline marker dot -->
     <span
       aria-hidden="true"
       class="absolute top-1 left-0 size-[7px] rounded-xs bg-primary"
     />
+
+    <!-- Assistant name heading and writable/read-only greeting copy -->
     <p
       class="mb-2 text-[11px] font-semibold tracking-[0.07em] text-primary uppercase"
     >
@@ -33,10 +43,13 @@ const updated = computed(() => formatSessionDate(props.session.updatedAt));
     <p class="text-sm leading-[22px] text-text">
       {{ readOnly ? ui.readOnlyWelcome : ui.welcome }}
     </p>
+
+    <!-- Live session metadata summary card -->
     <section
       aria-label="Current session summary"
       class="mt-4 overflow-hidden rounded-xl border border-border-soft bg-elev"
     >
+      <!-- Summary card header with session number and status chip -->
       <div
         class="flex flex-wrap items-center justify-between gap-2 border-b border-border-soft bg-surface/60 px-3 py-2.5"
       >
@@ -50,6 +63,8 @@ const updated = computed(() => formatSessionDate(props.session.updatedAt));
           >{{ status.label }}</span
         >
       </div>
+
+      <!-- Session title, repository/branch identifiers, changed-file count, CI checks, and timestamp -->
       <div class="space-y-3 p-3">
         <p class="text-ui leading-5 font-semibold break-words text-text">
           {{ session.title }}
@@ -76,6 +91,8 @@ const updated = computed(() => formatSessionDate(props.session.updatedAt));
           Updated {{ updated }}
         </p>
       </div>
+
+      <!-- Footer links to the workspace Changes drawer and external repository PR -->
       <div
         class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft px-3 py-2.5 text-meta font-medium text-primary"
       >

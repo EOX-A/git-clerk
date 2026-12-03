@@ -1,10 +1,17 @@
 <script setup>
+/**
+ * Vertical timeline list of user, assistant, error, and status messages,
+ * rendering Markdown replies, confirmed PR cards, and incremental file cards.
+ */
 import ChatIcon from "./ChatIcon.vue";
 import ChatMarkdown from "./ChatMarkdown.vue";
 import ChatFileCard from "./ChatFileCard.vue";
 import ChatPullRequest from "./ChatPullRequest.vue";
 import { getChatConfig } from "@/helpers/chat-config.js";
+
 const { ui, outputFile } = getChatConfig().preset;
+
+// Strip a leading slash when the configured outputFile uses an `<id>` placeholder so pending file cards display a relative template path.
 const pathTemplate = outputFile?.includes("<id>")
   ? outputFile.replace(/^\//, "")
   : null;
@@ -31,12 +38,14 @@ defineProps({
         :style="{ bottom: index === messages.length - 1 ? '4px' : '-20px' }"
         class="absolute top-2.5 left-[3px] w-[1px] bg-border"
       />
+
       <!-- Timeline marker -->
       <span
         aria-hidden="true"
         :class="msg.role === 'user' ? 'bg-muted/70' : 'bg-primary'"
         class="absolute top-1 left-0 size-[7px] rounded-xs"
       />
+
       <!-- Role label -->
       <div
         :class="msg.role === 'user' ? 'text-muted' : 'text-primary'"
@@ -45,7 +54,7 @@ defineProps({
         {{ msg.role === "user" ? "YOU" : ui.assistantName }}
       </div>
 
-      <!-- User message body -->
+      <!-- User message body and optional attachment chips -->
       <div
         v-if="msg.role === 'user'"
         class="text-sm leading-[22px] whitespace-pre-wrap break-words text-text"
@@ -85,7 +94,7 @@ defineProps({
         </ul>
       </div>
 
-      <!-- Assistant message body -->
+      <!-- Assistant message body: Markdown reply, published PR card, and generated/saved files card -->
       <template v-else-if="msg.role === 'assistant'">
         <ChatMarkdown
           :text="msg.text"
@@ -111,10 +120,12 @@ defineProps({
         />
       </template>
 
+      <!-- Inline error message entry -->
       <p v-else-if="msg.role === 'error'" class="text-ui text-del-fg">
         {{ msg.text }}
       </p>
-      <!-- Status message -->
+
+      <!-- Status message with reduced-motion-safe spinner -->
       <div
         v-else-if="msg.role === 'status'"
         class="flex items-center gap-2.5 text-ui leading-[22px] text-muted"

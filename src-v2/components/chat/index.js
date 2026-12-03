@@ -1,3 +1,6 @@
+/**
+ * Barrel exports for v2 chat components consumed by `NewSessionView` and `SessionView`.
+ */
 export { default as ChatComposer } from "./ChatComposer.vue";
 export { default as ChatMenu } from "./ChatMenu.vue";
 export { default as ChatIcon } from "./ChatIcon.vue";

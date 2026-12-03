@@ -6,6 +6,7 @@ import SessionIcon from "../session/SessionIcon.vue";
 import { SESSION_STATUS, sessionTag } from "@/helpers/session-status.js";
 import FileIcon from "../file-browser/FileIcon.vue";
 import { fileDirectory, fileName } from "@/helpers/file-workspace.js";
+
 const props = defineProps({
   path: { type: String, required: true },
   doc: { type: Object, default: null },
@@ -20,12 +21,17 @@ const props = defineProps({
   onHistory: { type: Function, default: null },
   repositoryUrl: { type: String, default: null },
 });
+
 const snackbar = inject("set-snackbar");
+
+// Format the current file's byte length in human-readable binary units (B, KiB, MiB, etc.).
 const fileSize = computed(() => {
   const doc = props.doc;
   if (!doc?.loaded) return "";
+
   const bytes = doc.unavailable ? doc.size : new Blob([doc.text]).size;
   if (!Number.isFinite(bytes) || bytes < 0) return "";
+
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let unit = 0;
   let value = bytes;
@@ -35,6 +41,13 @@ const fileSize = computed(() => {
   }
   return `${Number(value.toFixed(1))} ${units[unit]}`;
 });
+
+/**
+ * Copy the active workspace-relative file path to the system clipboard and
+ * notify the user via the app-level toast snackbar.
+ *
+ * @returns {Promise<void>}
+ */
 const copyPathMethod = async () => {
   const path = props.path;
   try {
@@ -51,6 +64,7 @@ const copyPathMethod = async () => {
     };
   }
 };
+
 const {
   open,
   area,
@@ -61,12 +75,15 @@ const {
   blurMethod,
   keyMethod,
 } = useOptionsMenu();
+
 watch([() => props.path, () => props.temporary], () => closeMethod(false));
 </script>
+
 <template>
   <div
     class="flex min-h-11 shrink-0 flex-wrap items-center gap-2.5 border-b border-border-soft px-3 py-1.5 pl-3.5"
   >
+    <!-- Left file identity group: directory/filename breadcrumb, copy button, size, and read-only tag -->
     <div
       class="flex min-w-0 max-w-full flex-[1_0_240px] flex-wrap items-center gap-x-2 gap-y-1"
     >
@@ -80,6 +97,7 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
             fileName(path)
           }}</span>
         </span>
+
         <button
           type="button"
           aria-label="Copy file path"
@@ -89,15 +107,20 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
         >
           <SessionIcon name="copy" class="size-3.5" />
         </button>
+
         <span v-if="fileSize" class="shrink-0 text-muted"
           ><span aria-hidden="true">· </span>{{ fileSize }}</span
         >
       </div>
+
+      <!-- Shimmer placeholder while an AI draft's templated output path is still pending -->
       <span
         v-else
         class="file-placeholder h-3 w-40 rounded"
         aria-label="File path pending"
       />
+
+      <!-- Extra-small red tonal read-only status pill immediately after the filename -->
       <span
         v-if="readOnly"
         class="inline-flex h-[18px] shrink-0 items-center rounded-full bg-del-bg px-1.5 text-[10.5px]/none font-medium whitespace-nowrap text-del-fg"
@@ -111,7 +134,10 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
         }}</span
       >
     </div>
+
+    <!-- Primary editing controls: Edit/Inspect File toggle, Undo/Redo buttons, and Save changes -->
     <template v-if="temporary || (doc?.loaded && !doc.unavailable)">
+      <!-- Toggle button for opening/closing the Editor/Source pane alongside a preview -->
       <button
         v-if="temporary || (!doc.diff && doc.preview)"
         type="button"
@@ -124,6 +150,8 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
         <FileIcon v-if="!readOnly" name="edit" class="size-3.5" />
         {{ readOnly ? "Inspect File" : "Edit File" }}
       </button>
+
+      <!-- Undo/Redo and Save controls for editable files -->
       <div
         v-if="!readOnly && !doc.diff"
         class="flex flex-wrap items-center gap-2.5"
@@ -143,6 +171,7 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
           >
             <FileIcon name="undo" />
           </button>
+
           <button
             type="button"
             aria-label="Redo edit"
@@ -159,6 +188,7 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
             <FileIcon name="redo" />
           </button>
         </div>
+
         <button
           type="button"
           :disabled="temporary || !dirty || doc.saving"
@@ -180,10 +210,13 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
         </button>
       </div>
     </template>
+
+    <!-- Diff mode additions/deletions summary and return button -->
     <span v-if="doc?.diff && changed" class="flex gap-2 font-mono text-xs"
       ><span class="text-add-fg">+{{ changed.additions }}</span
       ><span class="text-del-fg">−{{ changed.deletions }}</span></span
     >
+
     <button
       v-if="doc?.diff && !temporary"
       type="button"
@@ -196,6 +229,8 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
       <FileIcon name="chevron" class="size-3.5 rotate-180" />
       {{ readOnly || doc.unavailable ? "Back to file" : "Back to file edit" }}
     </button>
+
+    <!-- Overflow menu for secondary actions ("View changes" and "View file in repository") -->
     <div
       v-if="temporary || changed || repositoryUrl"
       ref="area"
@@ -217,6 +252,7 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
       >
         <SessionIcon name="dots" />
       </button>
+
       <div
         v-if="open && !temporary"
         id="file-actions-menu"
@@ -240,6 +276,7 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
           <FileIcon name="file-diff" />
           View changes
         </button>
+
         <a
           v-if="repositoryUrl"
           :href="repositoryUrl"

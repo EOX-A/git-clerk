@@ -1,5 +1,10 @@
 <script setup>
+/**
+ * Modal alert dialog used by the file workspace to confirm saving or discarding
+ * unsaved file edits when closing tabs, or to present JSON schema validation errors.
+ */
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
+
 const props = defineProps({
   paths: { type: Array, default: () => [] },
   errors: { type: Array, default: () => [] },
@@ -10,19 +15,24 @@ const props = defineProps({
   onDiscard: { type: Function, default: () => {} },
   onSave: { type: Function, default: () => {} },
 });
+
 const dialog = ref(null),
   primary = ref(null);
 let previousFocus;
+
 onMounted(async () => {
+  // Remember the previously focused element so focus can be restored after the modal closes.
   previousFocus = document.activeElement;
   dialog.value.showModal();
   await nextTick();
   primary.value?.focus();
 });
+
 onUnmounted(() => {
   if (previousFocus?.isConnected) previousFocus.focus();
 });
 </script>
+
 <template>
   <dialog
     ref="dialog"
@@ -34,6 +44,7 @@ onUnmounted(() => {
     class="m-auto max-h-[80dvh] w-[460px] max-w-[calc(100vw-32px)] overflow-auto rounded-2xl border border-border-soft bg-elev p-6 text-text shadow-floating backdrop:bg-scrim"
     @cancel.prevent="!busy && onCancel()"
   >
+    <!-- Dialog heading: validation error title or unsaved-changes prompt -->
     <h2 id="file-dialog-title" class="text-base font-semibold">
       {{
         errors.length
@@ -43,6 +54,8 @@ onUnmounted(() => {
             : "Save your changes?"
       }}
     </h2>
+
+    <!-- Dialog description text -->
     <p id="file-dialog-description" class="mt-3 text-ui text-muted">
       {{
         errors.length
@@ -50,14 +63,20 @@ onUnmounted(() => {
           : `Your edits haven't been saved to session #${sessionNumber}. If you discard them, they're gone.`
       }}
     </p>
+
+    <!-- Schema validation error list -->
     <ul v-if="errors.length" class="mt-4 space-y-2 text-ui text-closed">
       <li v-for="(error, index) in errors" :key="index">
         {{ error.path ? `${error.path}: ` : "" }}{{ error.message }}
       </li>
     </ul>
+
+    <!-- Multi-file list when confirming unsaved edits across several paths -->
     <ul v-else-if="paths.length > 1" class="mt-4 space-y-1 font-mono text-xs">
       <li v-for="path in paths" :key="path" class="break-all">{{ path }}</li>
     </ul>
+
+    <!-- Dialog footer actions: Cancel, Discard, and Save / Back to file -->
     <div class="mt-6 flex justify-end gap-2">
       <button
         v-if="!errors.length"
@@ -68,6 +87,7 @@ onUnmounted(() => {
       >
         Cancel
       </button>
+
       <button
         v-if="!errors.length"
         type="button"
@@ -77,6 +97,7 @@ onUnmounted(() => {
       >
         Discard
       </button>
+
       <button
         ref="primary"
         type="button"

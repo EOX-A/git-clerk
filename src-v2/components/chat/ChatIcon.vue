@@ -1,4 +1,8 @@
 <script setup>
+/**
+ * Shared 24x24 SVG icon set for chat composer controls, timeline cards,
+ * panel layout toggles, and status badges.
+ */
 defineProps({ name: { type: String, required: true } });
 </script>
 
@@ -13,6 +17,7 @@ defineProps({ name: { type: String, required: true } });
     aria-hidden="true"
     class="size-[18px] shrink-0"
   >
+    <!-- Composer and menu action icons -->
     <path v-if="name === 'plus'" d="M12 5v14M5 12h14" />
     <path v-else-if="name === 'bolt'" d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z" />
     <g v-else-if="name === 'model'">
@@ -27,6 +32,8 @@ defineProps({ name: { type: String, required: true } });
       <path d="m8.5 12.2 2.4 2.4 4.8-5" />
     </g>
     <path v-else-if="name === 'x'" d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+
+    <!-- File and diff icons -->
     <g v-else-if="name === 'file'">
       <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
       <path d="M14 3v6h6" />
@@ -41,6 +48,8 @@ defineProps({ name: { type: String, required: true } });
       <path d="M14 3v5h5" />
       <path d="M12 10.5v4M10 12.5h4M10 17h4" />
     </g>
+
+    <!-- Navigation, send, and repository icons -->
     <path
       v-else-if="name === 'send'"
       d="M12 19V5M5.5 11.5 12 5l6.5 6.5"
@@ -52,6 +61,8 @@ defineProps({ name: { type: String, required: true } });
       v-else-if="name === 'repo'"
       d="M5 19.5v-14A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5zm0 0A2.5 2.5 0 0 0 7.5 22H19v-5"
     />
+
+    <!-- Panel layout, drag, and media icons -->
     <path
       v-else-if="name === 'expand'"
       d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"

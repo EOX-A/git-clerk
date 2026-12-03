@@ -1,3 +1,7 @@
+<!--
+  Staggered three-bar wave indicator shown beside streaming assistant replies,
+  with a static fallback when reduced motion is preferred.
+-->
 <template>
   <svg
     aria-hidden="true"
@@ -27,6 +31,7 @@
   transform: scaleY(0.5);
   animation: chat-activity-wave 1.2s ease-in-out infinite;
 }
+
 @keyframes chat-activity-wave {
   0%,
   100% {
@@ -36,6 +41,8 @@
     transform: scaleY(1);
   }
 }
+
+/* Disable wave animation when the user prefers reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   .chat-activity-bar {
     animation: none;

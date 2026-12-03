@@ -8,6 +8,7 @@ import NavIcon from "@/components/nav/NavIcon.vue";
 import useScrollbar from "@/helpers/use-scrollbar.js";
 
 const props = defineProps({ visible: { type: Boolean, default: true } });
+
 const sessionsStore = useSessionsStore();
 const {
   onlyMine,
@@ -21,6 +22,7 @@ const {
   loading,
   error,
 } = storeToRefs(sessionsStore);
+
 const open = ref(false);
 const { isScrolling, scrollMethod } = useScrollbar();
 const filterArea = ref(null);
@@ -29,38 +31,81 @@ const panel = ref(null);
 const position = ref({ left: "8px", top: "8px" });
 let resizeObserver;
 
+/**
+ * Clamp the fixed filter popover coordinates within the viewport with an 8 px
+ * safety margin whenever the popover opens or the sidebar/window resizes.
+ *
+ * @returns {void}
+ */
 const positionPanelMethod = () => {
   if (!open.value || !panel.value) return;
+
   const bounds = trigger.value.getBoundingClientRect();
   const panelBounds = panel.value.getBoundingClientRect();
+
+  // Keep the popover anchored near the trigger while preventing horizontal or vertical viewport overflow.
   position.value = {
     left: `${Math.max(8, Math.min(bounds.left - 8, window.innerWidth - panelBounds.width - 8))}px`,
     top: `${Math.max(8, Math.min(bounds.bottom + 6, window.innerHeight - panelBounds.height - 8))}px`,
   };
 };
 
+/**
+ * Close the session filter and sort popover, optionally returning keyboard
+ * focus to the sliders trigger button.
+ *
+ * @param {boolean} [restoreFocus=false] - True to restore focus to `trigger`.
+ * @returns {void}
+ */
 const closeMethod = (restoreFocus = false) => {
   open.value = false;
   if (restoreFocus) trigger.value?.focus();
 };
 
+/**
+ * Toggle the session filter popover open or closed, computing its viewport
+ * position and focusing the active scope radio button when opened.
+ *
+ * @returns {Promise<void>}
+ */
 const toggleMethod = async () => {
   if (open.value) return closeMethod(true);
+
   open.value = true;
   await nextTick();
   positionPanelMethod();
   panel.value?.querySelector('input[name="session-scope"]:checked')?.focus();
 };
 
+/**
+ * Close the filter popover when a pointerdown event lands outside the filter
+ * header and popover container.
+ *
+ * @param {PointerEvent} event - Document pointerdown event.
+ * @returns {void}
+ */
 const outsideMethod = (event) => {
   if (!filterArea.value?.contains(event.target)) closeMethod();
 };
 
+/**
+ * Close the filter popover when keyboard focus moves to an element outside
+ * the filter container.
+ *
+ * @param {FocusEvent} event - Focusout event from `filterArea`.
+ * @returns {void}
+ */
 const blurMethod = (event) => {
   if (event.relatedTarget && !filterArea.value?.contains(event.relatedTarget))
     closeMethod();
 };
 
+/**
+ * Reset all session scope, status, and sort filters to their defaults and
+ * return focus to the filter popover trigger button.
+ *
+ * @returns {Promise<void>}
+ */
 const clearMethod = async () => {
   sessionsStore.clearFilters();
   await nextTick();
@@ -90,6 +135,7 @@ onUnmounted(() => {
 
 <template>
   <div ref="filterArea" class="shrink-0" @focusout="blurMethod">
+    <!-- Section heading and filter popover trigger button -->
     <div class="flex items-center gap-1 pt-2.5 pr-2 pb-1 pl-[18px]">
       <h2 class="flex-1 text-meta font-medium text-muted">Sessions</h2>
       <button
@@ -115,6 +161,7 @@ onUnmounted(() => {
       </button>
     </div>
 
+    <!-- Active filter summary pill with one-click clear button -->
     <div v-if="filtersActive" class="px-2 pt-0.5 pb-1.5">
       <div
         class="flex min-h-7 items-center gap-1.5 rounded-lg bg-elev pr-[3px] pl-2.5 ring-1 ring-border-soft"
@@ -136,6 +183,7 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- Dismissible filter and sort dialog popover -->
     <div
       v-if="open"
       id="session-filter-panel"
@@ -148,6 +196,7 @@ onUnmounted(() => {
       @scroll.passive="scrollMethod"
       @keydown.esc.stop.prevent="closeMethod(true)"
     >
+      <!-- Session ownership scope radios (My sessions vs. All sessions) -->
       <fieldset>
         <legend class="mb-1.5 text-meta font-semibold text-muted">
           Sessions
@@ -174,6 +223,7 @@ onUnmounted(() => {
         </div>
       </fieldset>
 
+      <!-- Multi-select PR status chips with live counts from loaded pages -->
       <div>
         <h3
           id="session-status-label"
@@ -222,6 +272,7 @@ onUnmounted(() => {
         </div>
       </div>
 
+      <!-- Sort order radio group -->
       <fieldset>
         <legend class="mb-1.5 text-meta font-semibold text-muted">
           Sort by

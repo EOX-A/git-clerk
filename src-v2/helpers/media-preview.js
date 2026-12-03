@@ -18,7 +18,15 @@ const mediaTypes = new Map(
   }),
 );
 
+/**
+ * Resolve the built-in preview MIME type for a repository file path based on
+ * its terminal filename extension.
+ *
+ * @param {string} path - Repository-relative file path to inspect.
+ * @returns {string | undefined} Matching MIME type when supported by the default media preview, or undefined.
+ */
 export function previewMediaType(path) {
+  // Match only the final extension segment after a dot so directory dots are ignored.
   const extension = /\.([^./]+)$/.exec(path)?.[1].toLowerCase();
   return mediaTypes.get(extension);
 }

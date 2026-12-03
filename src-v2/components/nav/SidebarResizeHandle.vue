@@ -14,14 +14,31 @@ let startX = 0;
 let startWidth = 0;
 let pointerID = null;
 
+/**
+ * Clamp the requested sidebar width between `minWidth` (240 px) and `maxWidth`
+ * (360 px), round to the nearest integer pixel, and notify the parent sidebar.
+ *
+ * @param {number} width - Unclamped target sidebar width in CSS pixels.
+ * @returns {void}
+ */
 const resizeMethod = (width) => {
+  // Enforce the 240–360 px desktop sidebar resize bounds.
   props.updateWidth(
     Math.round(Math.min(props.maxWidth, Math.max(props.minWidth, width))),
   );
 };
 
+/**
+ * Begin a pointer drag resize on primary-button pointerdown, capturing the
+ * active pointer on the handle so drag updates continue outside its 7 px hit area.
+ *
+ * @param {PointerEvent} event - Pointerdown event on the vertical separator.
+ * @returns {void}
+ */
 const startResizeMethod = (event) => {
+  // Ignore non-primary mouse buttons or overlapping secondary pointers.
   if (event.button !== 0 || pointerID !== null) return;
+
   event.preventDefault();
   startX = event.clientX;
   startWidth = props.width;
@@ -30,13 +47,28 @@ const startResizeMethod = (event) => {
   resizing.value = true;
 };
 
+/**
+ * Update the sidebar width during an active captured pointer drag based on the
+ * horizontal delta from the initial pointerdown position.
+ *
+ * @param {PointerEvent} event - Pointermove event on the separator.
+ * @returns {void}
+ */
 const moveResizeMethod = (event) => {
   if (event.pointerId !== pointerID) return;
   resizeMethod(startWidth + event.clientX - startX);
 };
 
+/**
+ * End the active pointer drag resize on pointerup, pointercancel, or lost
+ * pointer capture, releasing capture when still held.
+ *
+ * @param {PointerEvent} event - Pointer termination event.
+ * @returns {void}
+ */
 const stopResizeMethod = (event) => {
   if (event.pointerId !== pointerID) return;
+
   if (event.currentTarget.hasPointerCapture(pointerID)) {
     event.currentTarget.releasePointerCapture(pointerID);
   }
@@ -44,6 +76,13 @@ const stopResizeMethod = (event) => {
   resizing.value = false;
 };
 
+/**
+ * Handle keyboard resizing on the separator: ArrowLeft/ArrowRight adjust by 8 px,
+ * Home/End jump to min/max bounds, and Enter resets to `defaultWidth` (280 px).
+ *
+ * @param {KeyboardEvent} event - Keydown event on the focused separator.
+ * @returns {void}
+ */
 const resizeKeyMethod = (event) => {
   const widths = {
     ArrowLeft: props.width - 8,
@@ -53,12 +92,14 @@ const resizeKeyMethod = (event) => {
     Enter: props.defaultWidth,
   };
   if (widths[event.key] === undefined) return;
+
   event.preventDefault();
   resizeMethod(widths[event.key]);
 };
 </script>
 
 <template>
+  <!-- Accessible vertical separator for pointer and keyboard sidebar resizing -->
   <div
     role="separator"
     tabindex="0"

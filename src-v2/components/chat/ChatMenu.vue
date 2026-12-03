@@ -10,23 +10,41 @@ const props = defineProps({
   onSelect: { type: Function, required: true },
   onClose: { type: Function, required: true },
 });
+
 const panel = ref(null);
 const position = ref({ visibility: "hidden" });
 let resizeObserver;
 
+/**
+ * Compute fixed viewport coordinates for the dropdown menu relative to its
+ * trigger button, flipping above the trigger when near the bottom of the screen
+ * and clamping within a 12 px viewport margin.
+ *
+ * @returns {void}
+ */
 const positionMethod = () => {
   const anchor = props.trigger.getBoundingClientRect();
   const bounds = panel.value.getBoundingClientRect();
+
+  // Flip the menu above the trigger when the trigger sits in the lower 38% of the viewport.
   const top =
     anchor.bottom > window.innerHeight * 0.62
       ? anchor.top - bounds.height - 6
       : anchor.bottom + 6;
+
   position.value = {
     left: `${Math.max(12, Math.min(anchor.left, window.innerWidth - bounds.width - 12))}px`,
     top: `${Math.max(12, Math.min(top, window.innerHeight - bounds.height - 12))}px`,
   };
 };
 
+/**
+ * Dismiss the menu without restoring trigger focus when a pointerdown event
+ * lands outside both the menu panel and its trigger button.
+ *
+ * @param {PointerEvent} event - Document pointerdown event.
+ * @returns {void}
+ */
 const outsideMethod = (event) => {
   if (
     !panel.value.contains(event.target) &&
@@ -34,6 +52,14 @@ const outsideMethod = (event) => {
   )
     props.onClose(false);
 };
+
+/**
+ * Dismiss the menu when keyboard focus moves to an element outside both the
+ * menu panel and its trigger button.
+ *
+ * @param {FocusEvent} event - Focusout event from the listbox panel.
+ * @returns {void}
+ */
 const blurMethod = (event) => {
   if (
     event.relatedTarget &&
@@ -42,6 +68,14 @@ const blurMethod = (event) => {
   )
     props.onClose(false);
 };
+
+/**
+ * Handle Escape to close the menu and ArrowUp/ArrowDown/Home/End keys to cycle
+ * focus across option elements inside the listbox.
+ *
+ * @param {KeyboardEvent} event - Keydown event inside the listbox panel.
+ * @returns {void}
+ */
 const keyMethod = (event) => {
   if (event.key === "Escape") {
     event.preventDefault();
@@ -49,6 +83,8 @@ const keyMethod = (event) => {
     props.onClose();
     return;
   }
+
+  // Wrap keyboard focus around the available option buttons.
   const items = [...panel.value.querySelectorAll('[role="option"]')];
   const current = items.indexOf(document.activeElement);
   let index;
@@ -57,6 +93,7 @@ const keyMethod = (event) => {
     index = (current - 1 + items.length) % items.length;
   if (event.key === "Home") index = 0;
   if (event.key === "End") index = items.length - 1;
+
   if (index !== undefined) {
     event.preventDefault();
     items[index]?.focus();
@@ -66,16 +103,20 @@ const keyMethod = (event) => {
 onMounted(async () => {
   await nextTick();
   positionMethod();
+
+  // Focus the currently selected option first, falling back to the first available option.
   (
     panel.value.querySelector('[aria-selected="true"]') ||
     panel.value.querySelector('[role="option"]')
   )?.focus();
+
   document.addEventListener("pointerdown", outsideMethod);
   window.addEventListener("resize", positionMethod);
   window.addEventListener("scroll", positionMethod, true);
   resizeObserver = new ResizeObserver(positionMethod);
   resizeObserver.observe(props.trigger);
 });
+
 onUnmounted(() => {
   document.removeEventListener("pointerdown", outsideMethod);
   window.removeEventListener("resize", positionMethod);
@@ -95,12 +136,15 @@ onUnmounted(() => {
     @keydown="keyMethod"
     @focusout="blurMethod"
   >
+    <!-- Optional menu header title for non-Model menus -->
     <div
       v-if="title !== 'Model'"
       class="px-2.5 py-1.5 text-meta font-semibold text-muted"
     >
       {{ title }}
     </div>
+
+    <!-- Menu section headings and selectable option buttons -->
     <template v-for="item in items" :key="item.heading || item.label">
       <div
         v-if="item.heading"

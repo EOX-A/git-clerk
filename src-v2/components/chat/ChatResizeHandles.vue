@@ -1,5 +1,10 @@
 <script setup>
+/**
+ * Eight-direction edge and corner resize hit targets for the floating chat panel,
+ * delegating pointerdown events to `useChatLayout` with the active handle direction.
+ */
 defineProps({ onResize: { type: Function, required: true } });
+
 const handles = [
   {
     direction: "l",
@@ -23,7 +28,9 @@ const handles = [
   { direction: "br", classes: "bottom-0 right-0 size-5 cursor-nwse-resize" },
 ];
 </script>
+
 <template>
+  <!-- Edge and corner pointer resize handles -->
   <div
     v-for="handle in handles"
     :key="handle.direction"
@@ -32,6 +39,7 @@ const handles = [
     class="absolute z-20 touch-none"
     @pointerdown.stop="onResize(handle.direction, $event)"
   >
+    <!-- Visual diagonal grip indicator in the bottom-right corner -->
     <svg
       v-if="handle.direction === 'br'"
       viewBox="0 0 20 20"
