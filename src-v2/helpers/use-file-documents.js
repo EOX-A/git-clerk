@@ -5,6 +5,7 @@ import { fetchFileSchema, getFileContent, saveFile } from "@/api/index.js";
 import {
   fileConfiguration,
   formValue,
+  preserveEditorLineEndings,
   initialFileMode,
   legacySession,
   filePreviewAddress,
@@ -190,14 +191,10 @@ export default function useFileDocuments(
   };
   const changeMethod = (path, text) => {
     const doc = documents.value[path];
-    if (
-      !doc?.loaded ||
-      doc.saving ||
-      !session.value.canEdit ||
-      doc.removed ||
-      text === doc.text
-    )
+    if (!doc?.loaded || doc.saving || !session.value.canEdit || doc.removed)
       return;
+    text = preserveEditorLineEndings(text, doc.savedText);
+    if (text === doc.text) return;
     doc.text = text;
     doc.validation = [];
     doc.history = doc.history.slice(0, doc.historyIndex + 1);

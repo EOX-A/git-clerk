@@ -32,3 +32,6 @@ cypress/downloads/
 
 *.tsbuildinfo
 test/
+!/test/
+/test/*
+!/test/v2-editor-line-endings.test.js

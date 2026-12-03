@@ -45,6 +45,16 @@ export function legacySession(session) {
     base: { repo: { name: session.repo, owner: { login: session.owner } } },
   };
 }
+// Browser editors can echo LF even when the repository file uses CRLF.
+export function preserveEditorLineEndings(text, savedText) {
+  if (text === savedText || !savedText.includes("\r")) return text;
+  const normalized = text.replace(/\r\n?/g, "\n");
+  if (normalized === savedText.replace(/\r\n?/g, "\n")) return savedText;
+  const ending = savedText.match(/\r\n|\r|\n/)[0];
+  return !/[\r\n]/.test(savedText.split(ending).join(""))
+    ? normalized.replace(/\n/g, ending)
+    : text;
+}
 export function formValue(text, meta) {
   if (meta?.output) return { [meta.output]: text };
   return JSON.parse(text);

@@ -184,6 +184,18 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
       ><span class="text-add-fg">+{{ changed.additions }}</span
       ><span class="text-del-fg">−{{ changed.deletions }}</span></span
     >
+    <button
+      v-if="doc?.diff && !temporary"
+      type="button"
+      class="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border-soft px-2.5 text-xs font-medium hover:bg-hover"
+      @click="
+        onDiff(false);
+        trigger?.focus();
+      "
+    >
+      <FileIcon name="chevron" class="size-3.5 rotate-180" />
+      {{ readOnly || doc.unavailable ? "Back to file" : "Back to file edit" }}
+    </button>
     <div
       v-if="temporary || changed || repositoryUrl"
       ref="area"
@@ -218,14 +230,15 @@ watch([() => props.path, () => props.temporary], () => closeMethod(false));
           v-if="changed"
           type="button"
           role="menuitem"
-          class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-ui hover:bg-hover"
+          :aria-current="doc?.diff ? 'true' : undefined"
+          class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-ui hover:bg-hover aria-current:bg-hover"
           @click="
             closeMethod();
-            onDiff();
+            onDiff(true);
           "
         >
           <FileIcon name="file-diff" />
-          {{ doc?.diff ? "Back to file" : "View changes" }}
+          View changes
         </button>
         <a
           v-if="repositoryUrl"

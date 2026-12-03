@@ -604,8 +604,8 @@ onUnmounted(() => {
         :on-toggle-pane="togglePaneMethod"
         :on-save="() => saveActiveMethod()"
         :on-diff="
-          () => {
-            if (activeDocument) activeDocument.diff = !activeDocument.diff;
+          (show) => {
+            if (activeDocument) activeDocument.diff = show;
           }
         "
         :on-history="activeHistoryMethod"

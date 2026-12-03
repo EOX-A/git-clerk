@@ -102,7 +102,7 @@ const updatedSessionMethod = async () => {
             draft.conversation.state.draftIdentity?.title || draft.prompt
           }}</span
         >
-        <span class="block text-meta text-muted">Temporary session</span>
+        <span class="block text-meta text-muted">Preparing new session</span>
         <SessionActivity
           :running="draft.conversation.state.busy"
           :unsaved="chatStore.hasUnsavedFiles(draft.conversation.state)"

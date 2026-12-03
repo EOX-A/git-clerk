@@ -648,6 +648,7 @@ The comparison uses the saved text and an immutable revision from before the wri
 Session files open in tabs, with a Files/Changes drawer. Clicking either list
 opens a normal file. The file toolbar’s **More file actions** (⋮) menu contains
 **View changes** for the saved PR diff and **View file in repository** for the repository link.
+From the diff, use **Back to file edit** in the toolbar to return to the previous file view.
 Images (PNG, JPEG, GIF, WebP, AVIF, SVG), PDFs, video (MP4, WebM), and audio
 (MP3, WAV, M4A, Ogg) open in the built-in `default-preview.html` viewer.
 PDF.js renders scrollable pages locally. The PDF toolbar shows the current page, total pages, and zoom controls.
