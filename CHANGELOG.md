@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.3](https://github.com/EOX-A/git-clerk/compare/v1.19.2...v1.19.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* Remove padding/scroll and enable clipboard-write in preview iframe ([#287](https://github.com/EOX-A/git-clerk/issues/287)) ([b66c30f](https://github.com/EOX-A/git-clerk/commit/b66c30f29d29448d2aa4df492c1ba8dbb360903c))
+
 ## [1.19.2](https://github.com/EOX-A/git-clerk/compare/v1.19.1...v1.19.2) (2026-11-19)
 
 
