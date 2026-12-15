@@ -1,0 +1,9 @@
+{
+  "repo": "example/catalog",
+  "provider": "github",
+  "html_url": "https://github.com/example/catalog",
+  "default_branch": "main",
+  "permissions": {
+    "push": true
+  }
+}

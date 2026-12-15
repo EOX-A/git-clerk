@@ -1,0 +1,32 @@
+{
+  "pull_requests": [
+    {
+      "number": 45,
+      "title": "Ocean observations",
+      "author": "git-broker",
+      "head_branch": "session/alice/ocean-observations",
+      "base_branch": "main",
+      "head_sha": "revision-45",
+      "html_url": "https://github.com/example/catalog/pull/45",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "updated_at": "2026-01-03T12:00:00Z",
+      "changed_files": 0
+    },
+    {
+      "number": 40,
+      "title": "Air quality",
+      "author": "git-broker",
+      "head_branch": "session/alice/air-quality",
+      "base_branch": "main",
+      "head_sha": "revision-40",
+      "html_url": "https://github.com/example/catalog/pull/40",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "updated_at": "2026-01-01T11:00:00Z",
+      "changed_files": 0
+    }
+  ]
+}

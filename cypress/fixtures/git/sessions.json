@@ -1,0 +1,74 @@
+{
+  "pull_requests": [
+    {
+      "number": 45,
+      "title": "Ocean observations",
+      "author": "git-broker",
+      "head_branch": "session/alice/ocean-observations",
+      "base_branch": "main",
+      "head_sha": "revision-45",
+      "html_url": "https://github.com/example/catalog/pull/45",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "updated_at": "2026-01-03T12:00:00Z",
+      "changed_files": 0
+    },
+    {
+      "number": 44,
+      "title": "Reef survey",
+      "author": "git-broker",
+      "head_branch": "session/alice/reef-survey",
+      "base_branch": "main",
+      "head_sha": "revision-44",
+      "html_url": "https://github.com/example/catalog/pull/44",
+      "state": "closed",
+      "draft": false,
+      "merged": true,
+      "updated_at": "2026-01-05T12:00:00Z",
+      "changed_files": 0
+    },
+    {
+      "number": 43,
+      "title": "Alpine ice",
+      "author": "git-broker",
+      "head_branch": "session/alice/alpine-ice",
+      "base_branch": "main",
+      "head_sha": "revision-43",
+      "html_url": "https://github.com/example/catalog/pull/43",
+      "state": "closed",
+      "draft": false,
+      "merged": false,
+      "updated_at": "2026-01-04T12:00:00Z",
+      "changed_files": 0
+    },
+    {
+      "number": 42,
+      "title": "Cloud cover",
+      "author": "git-broker",
+      "head_branch": "session/alice/cloud-cover",
+      "base_branch": "main",
+      "head_sha": "revision-42",
+      "html_url": "https://github.com/example/catalog/pull/42",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "updated_at": "2026-01-01T12:00:00Z",
+      "changed_files": 0
+    },
+    {
+      "number": 41,
+      "title": "Forest canopy",
+      "author": "git-broker",
+      "head_branch": "session/bob/forest-canopy",
+      "base_branch": "main",
+      "head_sha": "revision-41",
+      "html_url": "https://github.com/example/catalog/pull/41",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "updated_at": "2026-01-02T12:00:00Z",
+      "changed_files": 0
+    }
+  ]
+}

@@ -688,6 +688,20 @@ are defined as Tailwind tokens in `src-v2/assets/main.css`. It follows v1's Java
 [Tailwind Vite plugin](https://tailwindcss.com/docs/installation/using-vite).
 Each version resolves `@/` to its own source directory.
 
+#### Cypress tests for v2
+
+Run `npm run cypress:install` after installing dependencies. With port 3001
+free, run `npm test` for headless Chrome or `npm run cypress` for interactive
+mode. Both launch v2 with a synthetic profile. The [shared setup](cypress/support/e2e.js)
+uses local fixtures for API responses.
+
+To run the [session listing and filtering spec](cypress/e2e/sessions.cy.js)
+alone, start `npm run test:serve` and run the following in a second terminal.
+
+```sh
+npm run test:ga -- --spec cypress/e2e/sessions.cy.js
+```
+
 #### Compile and Minify for Production
 
 ```sh

@@ -12,7 +12,7 @@
     "lint": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:serve": "GITCLERK_GITHUB_REPO=octocat/Hello-World GITCLERK_GITHUB_TOKEN=dummy-token npm run start:v1",
+    "test:serve": "GITCLERK_USERNAME=alice GITCLERK_EMAIL=alice@example.test GITCLERK_PROFILE_NAME=Alice vite --config vite.v2.config.js",
     "test": "node cypress/test.run.js",
     "test:ga": "cypress run --e2e --browser chrome",
     "cypress": "node cypress/test.run.js --open",
