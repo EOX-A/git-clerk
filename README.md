@@ -716,7 +716,9 @@ submission, background refresh and error recovery. The [files list spec](cypress
 covers the Changes drawer, file tabs and saved PR diffs. The [file browser spec](cypress/e2e/file-browser.cy.js)
 covers repository tree navigation, retries, revision changes, file indicators
 and context menus. It also tests file creation, rename recovery, deletion,
-name validation and protection against conflicting edits. The [chat spec](cypress/e2e/chat.cy.js)
+name validation and protection against conflicting edits. The [file spec](cypress/e2e/file.cy.js)
+tests form and source editing, file details, keyboard shortcuts, undo and redo,
+line endings and unsupported files. The [chat spec](cypress/e2e/chat.cy.js)
 covers editor context, local review and automatic publication of clean PR edits. To run one spec,
 start `npm run test:serve` and choose a command in a second terminal.
 
@@ -725,6 +727,7 @@ npm run test:ga -- --spec cypress/e2e/sessions.cy.js
 npm run test:ga -- --spec cypress/e2e/session-actions.cy.js
 npm run test:ga -- --spec cypress/e2e/files-list.cy.js
 npm run test:ga -- --spec cypress/e2e/file-browser.cy.js
+npm run test:ga -- --spec cypress/e2e/file.cy.js
 npm run test:ga -- --spec cypress/e2e/chat.cy.js
 ```
 

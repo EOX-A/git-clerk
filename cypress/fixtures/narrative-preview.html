@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Narrative preview fixture</title>
+  </head>
+  <body>
+    <textarea aria-label="Narrative"></textarea>
+    <script>
+      // A browser textarea normalizes CRLF to LF. Echo that initial value once.
+      window.addEventListener("message", function receive(event) {
+        if (
+          event.source !== parent ||
+          event.data?.type !== "SCHEMA_DATA_EDITOR_UPDATE"
+        )
+          return;
+        window.removeEventListener("message", receive);
+        const field = document.querySelector("textarea");
+        field.value = event.data.detail.Story;
+        parent.postMessage(
+          {
+            type: "SCHEMA_DATA_PREVIEW_UPDATE",
+            detail: { Story: field.value },
+          },
+          event.origin,
+        );
+      });
+    </script>
+  </body>
+</html>

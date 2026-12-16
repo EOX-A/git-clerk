@@ -1,0 +1,55 @@
+import {
+  openSourceFiles,
+  editCatalogue,
+  inspectFileDetails,
+  inspectReadOnly,
+  saveWithControl,
+  saveWithCommand,
+  preventDuplicateSave,
+  navigateHistory,
+  useHistoryShortcuts,
+  openNarrative,
+  preserveLineEndings,
+  removeFinalNewline,
+  addFinalNewline,
+  showBinary,
+  showInvalidEncoding,
+  showOversized,
+} from "./cases/file/index.js";
+
+describe("File", () => {
+  describe("Editor and source", () => {
+    it("opens text, Markdown and unknown formats in Source", () =>
+      openSourceFiles());
+    it("round-trips a JSON edit through Source and Editor and saves the form", () =>
+      editCatalogue());
+    it("shows path and byte size, copies the full path and links to the active revision", () =>
+      inspectFileDetails());
+    it("shows read-only access and prevents saves without push permission", () =>
+      inspectReadOnly());
+    it("saves changes with Ctrl+S and skips unchanged text", () =>
+      saveWithControl());
+    it("saves changes with Cmd+S and skips unchanged text", () =>
+      saveWithCommand());
+    it("ignores additional save shortcuts while a button save is pending", () =>
+      preventDuplicateSave());
+    it("keeps separate undo and redo histories across tabs and session switches", () =>
+      navigateHistory());
+    it("supports Control and Command undo and redo shortcuts", () =>
+      useHistoryShortcuts());
+    it("keeps a CRLF narrative clean after preview normalization and mode switches", () =>
+      openNarrative());
+    it("preserves CRLF and the final newline when editing text", () =>
+      preserveLineEndings());
+    it("saves an intentional removal of a final newline", () =>
+      removeFinalNewline());
+    it("saves an intentional addition of a final newline", () =>
+      addFinalNewline());
+    it("explains binary content and links to the repository", () =>
+      showBinary());
+    it("explains invalid UTF-8 and links to the repository", () =>
+      showInvalidEncoding());
+    it("explains the text size limit and links to the repository", () =>
+      showOversized());
+  });
+});
