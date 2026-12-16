@@ -3,6 +3,7 @@ import { mockEmptyTree } from "./sessions.js";
 import { visitSession } from "./files.js";
 import { editorWorkspace, schemas } from "../fixtures/git/editor.js";
 import { readOnly } from "../fixtures/git/operations.js";
+import { session } from "../fixtures/git/changes.js";
 
 /**
  * Open an editor backed by file fixtures and, optionally, one expected save.
@@ -11,9 +12,13 @@ import { readOnly } from "../fixtures/git/operations.js";
  * @param {object} [options.edit] - Expected saved document.
  * @param {Promise<void>} [options.release] - Hold the publish response until resolved.
  * @param {boolean} [options.writable] - Repository push permission.
+ * @param {object[]} [options.schemaMap] - Inline or URL-based schemas for this workspace.
  * @returns {void} Opens the fixture session after registering every route.
  */
-export function openEditor(files, { edit, release, writable = true } = {}) {
+export function openEditor(
+  files,
+  { edit, release, writable = true, schemaMap = schemas } = {},
+) {
   const { details, changes, blobs, receipt, saved } = editorWorkspace(
     files,
     edit,
@@ -21,7 +26,7 @@ export function openEditor(files, { edit, release, writable = true } = {}) {
   const pull = `/api/git/pulls/${details.number}`;
   let head = details.head_sha;
   cy.viewport(1600, 900);
-  mockConfig({}, schemas);
+  mockConfig({}, schemaMap);
   mockEmptyTree();
   if (!writable) {
     cy.intercept(
@@ -65,4 +70,40 @@ export function openEditor(files, { edit, release, writable = true } = {}) {
   }).as("save");
   visitSession(details.number);
   cy.wait("@editorFile");
+}
+
+/**
+ * Locate the source editor for a specific repository path.
+ * @param {object} file - File fixture.
+ * @returns {Cypress.Chainable} Source textarea.
+ */
+export function source(file) {
+  return cy.get(`textarea[aria-label="Source for ${file.path}"]`);
+}
+
+/**
+ * Confirm the editor is clean and the expected commit reached the PR.
+ * @returns {void} Checks exactly one preflight, write and successful UI transition.
+ */
+export function expectSaved() {
+  cy.wait(["@preflight", "@save", "@changes"]);
+  cy.contains("button", "Saved")
+    .should("be.disabled")
+    .and("have.attr", "title", `Saved to session #${session.number}`);
+  cy.get('[aria-label="Open files"] [aria-label="Unsaved changes"]').should(
+    "not.exist",
+  );
+  cy.get("@preflight.all").should("have.length", 1);
+  cy.get("@save.all").should("have.length", 1);
+}
+
+/**
+ * Locate the name input inside the real EOX form component.
+ * @returns {Cypress.Chainable} Catalogue name field.
+ */
+export function nameField() {
+  return cy
+    .get("#file-mode-content eox-jsonform")
+    .shadow()
+    .find('input[type="text"]:visible');
 }

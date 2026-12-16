@@ -1,4 +1,9 @@
-import { openEditor } from "../../../support/editor.js";
+import {
+  openEditor,
+  source,
+  nameField,
+  expectSaved,
+} from "../../../support/editor.js";
 import {
   plain,
   unknown,
@@ -17,15 +22,6 @@ const undo = 'button[aria-label="Undo edit"]';
 const redo = 'button[aria-label="Redo edit"]';
 const dirty = '[aria-label="Open files"] [aria-label="Unsaved changes"]';
 const save = /^(Save changes|Saved|Saving…)$/;
-
-/**
- * Locate the source editor for a specific repository path.
- * @param {object} file - File fixture.
- * @returns {Cypress.Chainable} Source textarea.
- */
-function source(file) {
-  return cy.get(`textarea[aria-label="Source for ${file.path}"]`);
-}
 
 /**
  * Select a tab by its full path.
@@ -55,20 +51,6 @@ function shortcut(file, key, modifiers) {
 }
 
 /**
- * Confirm the editor is clean and the expected commit reached the PR.
- * @returns {void} Checks exactly one preflight, write and successful UI transition.
- */
-function expectSaved() {
-  cy.wait(["@preflight", "@save", "@changes"]);
-  cy.contains("button", "Saved")
-    .should("be.disabled")
-    .and("have.attr", "title", `Saved to session #${session.number}`);
-  cy.get(dirty).should("not.exist");
-  cy.get("@preflight.all").should("have.length", 1);
-  cy.get("@save.all").should("have.length", 1);
-}
-
-/**
  * Inspect the source-only UI for ordinary text, Markdown and an unknown extension.
  * @returns {void} Verifies each document has the expected contents and no form tab.
  */
@@ -81,17 +63,6 @@ export function openSourceFiles() {
     cy.get('[aria-label="Editing mode"]').should("not.exist");
     cy.contains("button", "Save changes").should("be.disabled");
   }
-}
-
-/**
- * Locate the name input inside the real EOX form component.
- * @returns {Cypress.Chainable} Catalogue name field.
- */
-function nameField() {
-  return cy
-    .get("#file-mode-content eox-jsonform")
-    .shadow()
-    .find('input[type="text"]:visible');
 }
 
 /**

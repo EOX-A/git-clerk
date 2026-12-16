@@ -15,6 +15,13 @@ import {
   showBinary,
   showInvalidEncoding,
   showOversized,
+  editConfiguredFields,
+  saveMarkdownField,
+  rejectMalformedJson,
+  rejectMissingName,
+  correctInvalidSource,
+  correctInvalidForm,
+  retryFailedSchema,
 } from "./cases/file/index.js";
 
 describe("File", () => {
@@ -51,5 +58,21 @@ describe("File", () => {
       showInvalidEncoding());
     it("explains the text size limit and links to the repository", () =>
       showOversized());
+  });
+
+  describe("Schema validation", () => {
+    it("loads a custom field and enum options from the session revision", () =>
+      editConfiguredFields());
+    it("saves the Story field as raw Markdown", () => saveMarkdownField());
+    it("rejects malformed JSON in Source and Editor without losing text", () =>
+      rejectMalformedJson());
+    it("rejects a missing required property in both modes", () =>
+      rejectMissingName());
+    it("identifies an invalid field in Source and saves the correction", () =>
+      correctInvalidSource());
+    it("returns to the invalid form field and saves the correction", () =>
+      correctInvalidForm());
+    it("protects local edits during schema failure and validates after Retry", () =>
+      retryFailedSchema());
   });
 });
