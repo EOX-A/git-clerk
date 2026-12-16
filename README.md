@@ -697,8 +697,9 @@ uses local fixtures for API responses.
 
 The [sessions spec](cypress/e2e/sessions.cy.js) covers listing, filtering,
 manual creation and temporary AI sessions. The [session actions spec](cypress/e2e/session-actions.cy.js)
-covers PR details, branch copying, renaming and deletion. To run either spec
-alone, start `npm run test:serve` and choose a command in a second terminal.
+covers PR details, branch copying, renaming, deletion, permissions, review
+submission, background refresh and error recovery. To run either spec alone,
+start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
 npm run test:ga -- --spec cypress/e2e/sessions.cy.js
