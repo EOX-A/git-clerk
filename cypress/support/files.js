@@ -16,6 +16,7 @@ import {
  * @param {object[]} [options.entries] - Changes returned by the broker.
  * @param {number} [options.total] - File count reported by the PR.
  * @param {boolean} [options.allowSave] - Enable the single edit fixture.
+ * @param {boolean} [options.emptyTree] - Stub an empty tree unless the scenario provides directory fixtures.
  * @returns {void} Registers broker responses before navigation.
  */
 export function mockFiles({
@@ -23,6 +24,7 @@ export function mockFiles({
   entries = files,
   total = entries.length,
   allowSave = false,
+  emptyTree = true,
 } = {}) {
   const pull = `/api/git/pulls/${pr.number}`;
   let saved = false;
@@ -43,7 +45,7 @@ export function mockFiles({
       : entries;
     req.reply({ body: { files: list } });
   }).as("changes");
-  mockEmptyTree();
+  if (emptyTree) mockEmptyTree();
   for (const entry of entries) {
     cy.intercept(
       {
