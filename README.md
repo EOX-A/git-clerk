@@ -695,8 +695,9 @@ free, run `npm test` for headless Chrome or `npm run cypress` for interactive
 mode. Both launch v2 with a synthetic profile. The [shared setup](cypress/support/e2e.js)
 uses local fixtures for API responses.
 
-To run the [session listing and filtering spec](cypress/e2e/sessions.cy.js)
-alone, start `npm run test:serve` and run the following in a second terminal.
+The [sessions spec](cypress/e2e/sessions.cy.js) covers listing, filtering and
+manual creation. To run it alone, start `npm run test:serve` and run the following
+in a second terminal.
 
 ```sh
 npm run test:ga -- --spec cypress/e2e/sessions.cy.js

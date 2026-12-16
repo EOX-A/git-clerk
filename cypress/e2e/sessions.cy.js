@@ -8,6 +8,19 @@ import {
   preserveFilters,
   retryNextPage,
   createDuringPagination,
+  createBlankSession,
+  createBlankNarrative,
+  cancelNarrative,
+  returnFromManualForm,
+  validateSessionName,
+  createSameTitleTwice,
+  guardPendingCreation,
+  recoverLostCreation,
+  retryDraftDetails,
+  showChatOnly,
+  showManualOnly,
+  showDisabledStarter,
+  blockReadOnlyCreation,
 } from "./cases/sessions/index.js";
 
 describe("Sessions", () => {
@@ -29,5 +42,33 @@ describe("Sessions", () => {
       retryNextPage());
     it("keeps a newly created session when an older page arrives late", () =>
       createDuringPagination());
+  });
+
+  describe("Manual creation", () => {
+    it("creates a single draft, opens it and selects it in the sidebar", () =>
+      createBlankSession());
+    it("opens a named empty Markdown file with chat minimised", () =>
+      createBlankNarrative());
+    it("cancels narrative creation and returns focus without writing", () =>
+      cancelNarrative());
+    it("returns to the starter from the inline form and a direct manual URL", () =>
+      returnFromManualForm());
+    it("rejects blank names, enforces the 256-character limit and trims titles", () =>
+      validateSessionName());
+    it("creates distinct branches and sidebar entries for identical titles", () =>
+      createSameTitleTwice());
+    it("blocks repeated submission and navigation while creation is pending", () =>
+      guardPendingCreation());
+    it("recovers a lost creation response by branch without another POST", () =>
+      recoverLostCreation());
+    it("retries the draft detail read without creating a second PR", () =>
+      retryDraftDetails());
+    it("hides manual creation when only chat is enabled", () => showChatOnly());
+    it("opens the name form directly when only manual creation is enabled", () =>
+      showManualOnly());
+    it("shows the disabled notice when both entry points are off", () =>
+      showDisabledStarter());
+    it("blocks creation in a read-only repository, including direct manual URLs", () =>
+      blockReadOnlyCreation());
   });
 });

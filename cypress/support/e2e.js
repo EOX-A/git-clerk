@@ -1,12 +1,9 @@
 import "./commands";
-import config from "../fixtures/config-v2.json";
+import { mockConfig } from "./config.js";
 
 beforeEach(() => {
   // Replace the deployment module before it imports remote editor dependencies.
-  cy.intercept("GET", "/config-v2.js", {
-    body: `globalThis.gitClerkConfig = ${JSON.stringify(config)};`,
-    headers: { "content-type": "application/javascript" },
-  });
+  mockConfig();
   cy.intercept("https://fonts.googleapis.com/**", { body: "" });
 
   // Cypress checks later routes first. Fail closed for any API without a fixture.
