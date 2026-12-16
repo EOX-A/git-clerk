@@ -16,6 +16,15 @@ import {
   closeFinalTab,
   restoreSessionTabs,
   preserveRefreshedTabs,
+  inspectModifiedDiff,
+  inspectAddedDiff,
+  inspectDeletedDiff,
+  showEmptyDiff,
+  showMissingPatch,
+  showUnavailableDiff,
+  retryFailedDiff,
+  linkGitLabDiff,
+  linkForgejoDiff,
 } from "./cases/files-list/index.js";
 
 describe("Files list", () => {
@@ -57,5 +66,24 @@ describe("Files list", () => {
       restoreSessionTabs());
     it("keeps the selected tab and manual closes through metadata and changed-file refreshes", () =>
       preserveRefreshedTabs());
+  });
+
+  describe("Saved PR diff", () => {
+    it("shows committed additions and deletions without losing unsaved edits", () =>
+      inspectModifiedDiff());
+    it("shows only new line numbers for an added file", () =>
+      inspectAddedDiff());
+    it("reads deleted content from the base revision and returns to a read-only file", () =>
+      inspectDeletedDiff());
+    it("shows the empty state for a rename with an empty patch", () =>
+      showEmptyDiff());
+    it("handles an omitted patch without displaying diff rows", () =>
+      showMissingPatch());
+    it("offers the GitHub PR files link when no text patch is available", () =>
+      showUnavailableDiff());
+    it("shows loading and retries a failed patch request for the same path", () =>
+      retryFailedDiff());
+    it("links to the GitLab merge request diffs page", () => linkGitLabDiff());
+    it("links to the Forgejo pull request files page", () => linkForgejoDiff());
   });
 });

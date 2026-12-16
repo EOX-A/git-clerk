@@ -1,4 +1,4 @@
-import { mockEmptyTree } from "../../../support/sessions.js";
+import { mockFiles, visitSession } from "../../../support/files.js";
 import {
   session,
   files,
@@ -7,11 +7,9 @@ import {
   renamed,
   removed,
   contents,
-  fileResponse,
   diff,
   savedChange,
   savedText,
-  commit,
 } from "../../../fixtures/git/changes.js";
 
 const pull = `/api/git/pulls/${session.number}`;
@@ -21,77 +19,6 @@ const panel = "#drawer-changes";
 const rows = `${panel} button[aria-label]`;
 const tabs = '[aria-label="Open files"] [role="tab"]';
 const loadError = "Could not load changed files.";
-
-/**
- * Serve a PR and its file revisions. A successful save moves the head SHA
- * while keeping the file count unchanged, so the drawer must reload its rows.
- * @param {object} [options] - Overrides for this workspace.
- * @param {object[]} [options.entries] - Changes returned by the broker.
- * @param {number} [options.total] - File count reported by the PR.
- * @param {boolean} [options.allowSave] - Enable the single edit fixture.
- * @returns {void} Registers broker responses before navigation.
- */
-function mockFiles({
-  entries = files,
-  total = entries.length,
-  allowSave = false,
-} = {}) {
-  let saved = false;
-  cy.intercept("GET", pull, (req) => {
-    req.reply({
-      body: {
-        ...session,
-        changed_files: total,
-        head_sha: saved ? commit.commit_sha : session.head_sha,
-      },
-    });
-  }).as("details");
-  cy.intercept("GET", `${pull}/files`, (req) => {
-    const list = saved
-      ? entries.map((entry) =>
-          entry.filename === savedChange.filename ? savedChange : entry,
-        )
-      : entries;
-    req.reply({ body: { files: list } });
-  }).as("changes");
-  mockEmptyTree();
-  for (const entry of entries) {
-    cy.intercept(
-      {
-        method: "GET",
-        pathname: "/api/git/file",
-        query: { path: entry.filename },
-      },
-      (req) => {
-        const head = saved ? commit.commit_sha : session.head_sha;
-        const revision = entry.status === "removed" ? session.base_sha : head;
-        // Before saving, the editor checks the latest blob on the branch.
-        if (allowSave && entry.filename === added.filename) {
-          expect(req.query.ref).to.be.oneOf([revision, session.head_branch]);
-        } else {
-          expect(req.query.ref).to.equal(revision);
-        }
-        req.reply({ body: fileResponse(entry.filename, saved) });
-      },
-    );
-  }
-  if (allowSave) {
-    cy.intercept("POST", "/api/git/publish", (req) => {
-      saved = true;
-      req.reply({ body: commit });
-    }).as("save");
-  }
-}
-
-/**
- * Visit the numbered workspace and wait for its first successful list read.
- * @returns {void} Waits for the file panel control to become available.
- */
-function visitSession() {
-  cy.visit(`/${session.number}`);
-  cy.wait("@changes");
-  cy.get(toggle).should("be.enabled");
-}
 
 /**
  * Check the counts exposed on both the toolbar and the Changes tab.

@@ -699,7 +699,7 @@ The [sessions spec](cypress/e2e/sessions.cy.js) covers listing, filtering,
 manual creation and temporary AI sessions. The [session actions spec](cypress/e2e/session-actions.cy.js)
 covers PR details, branch copying, renaming, deletion, permissions, review
 submission, background refresh and error recovery. The [files list spec](cypress/e2e/files-list.cy.js)
-covers the Changes drawer and file tabs. To run one spec, start
+covers the Changes drawer, file tabs and saved PR diffs. To run one spec, start
 `npm run test:serve` and choose a command in a second terminal.
 
 ```sh

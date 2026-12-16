@@ -20,3 +20,14 @@ export {
   restoreSessionTabs,
   preserveRefreshedTabs,
 } from "./tabs.js";
+export {
+  inspectModifiedDiff,
+  inspectAddedDiff,
+  inspectDeletedDiff,
+  showEmptyDiff,
+  showMissingPatch,
+  showUnavailableDiff,
+  retryFailedDiff,
+  linkGitLabDiff,
+  linkForgejoDiff,
+} from "./diff.js";
