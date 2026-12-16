@@ -6,6 +6,20 @@ import { readOnly } from "../fixtures/git/operations.js";
 import { session } from "../fixtures/git/changes.js";
 
 /**
+ * Locate a control in the same-origin preview after its document loads.
+ * @param {string} selector - Selector inside the preview.
+ * @returns {Cypress.Chainable} The preview control.
+ */
+export function inside(selector) {
+  return cy
+    .get("#previewFrame")
+    .its("0.contentDocument.body")
+    .should("not.be.empty")
+    .then(cy.wrap)
+    .find(selector);
+}
+
+/**
  * Serve the same-origin preview before opening a saved file or generating a draft.
  * @returns {void} Registers the local iframe and its request alias.
  */

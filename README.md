@@ -724,8 +724,12 @@ unsaved edits across tabs and sessions, unload warnings, save conflicts,
 broker retries, delayed refreshes and editing a newly published AI file.
 The [file preview spec](cypress/e2e/file-preview.cy.js) checks pane switching,
 split resizing, iframe updates, message sender validation, read-only access
-and preview continuity while a new session is published. It uses a local
-[preview fixture](cypress/fixtures/narrative-preview.html).
+and preview continuity while a new session is published. Local
+[Markdown](cypress/fixtures/narrative-preview.html) and
+[JSON](cypress/fixtures/catalogue-preview.html) previews exchange edits with the
+form and source. The built-in viewer loads [media fixtures](cypress/fixtures/git/media.json)
+for image, audio, video and PDF tests. These cover PDF scrolling, zoom limits,
+corrupt files, a simulated page error and switching tabs during a pending read.
 The [chat spec](cypress/e2e/chat.cy.js) covers editor context, local review
 and automatic publication of clean PR edits. To run one spec,
 start `npm run test:serve` and choose a command in a second terminal.

@@ -10,3 +10,16 @@ export {
   inspectReadOnly,
   preservePublishedPreview,
 } from "./layout.js";
+export {
+  syncNarrative,
+  syncCatalogue,
+  repairPreview,
+  previewImage,
+  previewAudio,
+  previewVideo,
+  scrollPdf,
+  zoomPdf,
+  rejectCorruptPdf,
+  reportPageError,
+  switchMedia,
+} from "./media.js";

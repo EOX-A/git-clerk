@@ -9,6 +9,17 @@ import {
   ignoreClosedFrame,
   inspectReadOnly,
   preservePublishedPreview,
+  syncNarrative,
+  syncCatalogue,
+  repairPreview,
+  previewImage,
+  previewAudio,
+  previewVideo,
+  scrollPdf,
+  zoomPdf,
+  rejectCorruptPdf,
+  reportPageError,
+  switchMedia,
 } from "./cases/file-preview/index.js";
 
 describe("File preview", () => {
@@ -33,5 +44,30 @@ describe("File preview", () => {
       inspectReadOnly());
     it("keeps the draft iframe mounted through publication and delayed schema loading", () =>
       preservePublishedPreview());
+  });
+
+  describe("Narratives and media", () => {
+    it("saves preview edits as Markdown and sends form edits back to the narrative", () =>
+      syncNarrative());
+    it("synchronizes JSON across the preview, form and source before saving", () =>
+      syncCatalogue());
+    it("hides the preview for invalid JSON and restores it with the repaired data", () =>
+      repairPreview());
+    it("decodes a repository image in the built-in viewer", () =>
+      previewImage());
+    it("loads audio metadata and native playback controls", () =>
+      previewAudio());
+    it("loads video dimensions and inline playback controls", () =>
+      previewVideo());
+    it("renders a PDF and tracks the current page while scrolling both ways", () =>
+      scrollPdf());
+    it("changes the page size and disables zoom controls at 10% and 2500%", () =>
+      zoomPdf());
+    it("shows an error instead of controls for a corrupt PDF", () =>
+      rejectCorruptPdf());
+    it("reports a failed PDF page without losing the next page", () =>
+      reportPageError());
+    it("keeps the latest media visible when an earlier PDF read finishes late", () =>
+      switchMedia());
   });
 });

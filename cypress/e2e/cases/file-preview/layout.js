@@ -1,4 +1,5 @@
 import {
+  inside,
   mockNarrativePreview,
   openEditor,
   source,
@@ -22,20 +23,6 @@ const loader = `${preview} [role="status"]`;
 const dirty = '[aria-label="Open files"] [aria-label="Unsaved changes"]';
 const text = narrative.text.replaceAll("\r\n", "\n");
 const keys = Cypress.Keyboard.Keys;
-
-/**
- * Locate a control in the same-origin preview after its document loads.
- * @param {string} selector - Selector inside the preview.
- * @returns {Cypress.Chainable} The preview control.
- */
-function inside(selector) {
-  return cy
-    .get(frame)
-    .its("0.contentDocument.body")
-    .should("not.be.empty")
-    .then(cy.wrap)
-    .find(selector);
-}
 
 /**
  * Open a fixture story and wait for the initial editor message.
