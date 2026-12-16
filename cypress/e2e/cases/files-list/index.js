@@ -9,3 +9,14 @@ export {
   openChangedFile,
   leaveDiffFromChanges,
 } from "./changes.js";
+export {
+  promoteSchemaTab,
+  distinguishCatalogTabs,
+  navigateTabs,
+  revealActiveTab,
+  deleteFocusedTab,
+  closeFileTabs,
+  closeFinalTab,
+  restoreSessionTabs,
+  preserveRefreshedTabs,
+} from "./tabs.js";

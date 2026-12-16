@@ -7,6 +7,15 @@ import {
   refreshChangesAfterSave,
   openChangedFile,
   leaveDiffFromChanges,
+  promoteSchemaTab,
+  distinguishCatalogTabs,
+  navigateTabs,
+  revealActiveTab,
+  deleteFocusedTab,
+  closeFileTabs,
+  closeFinalTab,
+  restoreSessionTabs,
+  preserveRefreshedTabs,
 } from "./cases/files-list/index.js";
 
 describe("Files list", () => {
@@ -27,5 +36,26 @@ describe("Files list", () => {
       openChangedFile());
     it("returns to the normal file when its change is selected from a saved diff", () =>
       leaveDiffFromChanges());
+  });
+
+  describe("Tabs", () => {
+    it("promotes only the first schema match and preserves the remaining PR order", () =>
+      promoteSchemaTab());
+    it("keeps same-named files independent and reselects an edited path without duplicating it", () =>
+      distinguishCatalogTabs());
+    it("moves selection and focus with arrows, wraparound, Home and End", () =>
+      navigateTabs());
+    it("scrolls an overflowing tab strip to files selected from Changes", () =>
+      revealActiveTab());
+    it("closes the focused tab with Delete and transfers focus to its neighbour", () =>
+      deleteFocusedTab());
+    it("keeps the active tab when closing another and selects the nearest remaining neighbour", () =>
+      closeFileTabs());
+    it("opens the drawer, focuses its toggle and shows the empty workspace after the final close", () =>
+      closeFinalTab());
+    it("keeps selection and manual closes separate across session switches", () =>
+      restoreSessionTabs());
+    it("keeps the selected tab and manual closes through metadata and changed-file refreshes", () =>
+      preserveRefreshedTabs());
   });
 });

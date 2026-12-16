@@ -1,12 +1,13 @@
 import config from "../fixtures/config-v2.json";
 
 /**
- * Serve the local configuration module with optional per-test chat settings.
+ * Serve the local configuration module with optional chat and schema settings.
  * @param {object} [chat] - Preset or feature flags to override for this visit.
+ * @param {object[]} [schemaMap] - Inline file schema mappings for this visit.
  * @returns {void} Registers the runtime configuration before app startup.
  */
-export function mockConfig(chat = {}) {
-  const settings = { ...config, chat: { ...config.chat, ...chat } };
+export function mockConfig(chat = {}, schemaMap = config.schemaMap) {
+  const settings = { ...config, schemaMap, chat: { ...config.chat, ...chat } };
   cy.intercept("GET", "/config-v2.js", {
     body: `globalThis.gitClerkConfig = ${JSON.stringify(settings)};`,
     headers: { "content-type": "application/javascript" },
