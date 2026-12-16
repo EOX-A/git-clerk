@@ -1,11 +1,7 @@
-import { mockChat } from "../../../support/chat.js";
-import { mockSessionCreation } from "../../../support/sessions.js";
+import { mockChat, mockPublication } from "../../../support/chat.js";
 import title from "../../../fixtures/chat/title.json";
 import clarification from "../../../fixtures/chat/clarification.json";
-import reply from "../../../fixtures/chat/draft.json";
 import created from "../../../fixtures/git/session-created.json";
-import published from "../../../fixtures/git/published.json";
-import addedFile from "../../../fixtures/git/added-file.json";
 
 const prompt = "Write a report about coastal water quality";
 const composer = 'textarea[aria-label="Describe a change"]';
@@ -71,48 +67,11 @@ export function resumeTemporaryDraft() {
 }
 
 /**
- * Hold the file commit until the pending row has been checked. Return the
- * confirmed commit on subsequent detail and changed-file reads.
- * @param {Promise<void>} ready - Resolves when the test allows publication.
- * @returns {void} Registers the broker responses for one new draft.
- */
-function mockPublication(ready) {
-  let session;
-  mockSessionCreation((req, draft) => {
-    session = draft;
-    req.reply({ body: draft });
-  });
-  cy.intercept("POST", "/api/git/publish", async (req) => {
-    expect(req.body.target_branch).to.equal(session.head_branch);
-    expect(req.body.files).to.deep.equal(reply.draft.files);
-    await ready;
-    session.head_sha = published.commit_sha;
-    session.changed_files = published.files_committed.length;
-    req.reply({
-      body: {
-        ...published,
-        pr_number: session.number,
-        branch: session.head_branch,
-      },
-    });
-  }).as("publish");
-  cy.intercept("GET", `/api/git/pulls/${created.number}/files`, {
-    body: {
-      files: published.files_committed.map(({ path }) => ({
-        ...addedFile,
-        filename: path,
-      })),
-    },
-  });
-}
-
-/**
  * Follow a generated file through publication and promotion to a numbered PR.
  * @returns {void} Checks the activity badges and the single saved sidebar entry.
  */
 export function publishTemporaryDraft() {
   const commit = Promise.withResolvers();
-  mockChat(reply);
   mockPublication(commit.promise);
   startDraft();
   cy.wait("@draftDetails");

@@ -719,7 +719,10 @@ and context menus. It also tests file creation, rename recovery, deletion,
 name validation and protection against conflicting edits. The [file spec](cypress/e2e/file.cy.js)
 tests form and source editing, file details, keyboard shortcuts, undo and redo,
 line endings and unsupported files. It also checks custom fields, dynamic
-options, raw Markdown saves, schema errors and recovery. The [chat spec](cypress/e2e/chat.cy.js)
+options, raw Markdown saves and schema validation. Recovery cases cover
+unsaved edits across tabs and sessions, unload warnings, save conflicts,
+broker retries, delayed refreshes and editing a newly published AI file.
+The [chat spec](cypress/e2e/chat.cy.js)
 covers editor context, local review and automatic publication of clean PR edits. To run one spec,
 start `npm run test:serve` and choose a command in a second terminal.
 

@@ -22,6 +22,15 @@ import {
   correctInvalidSource,
   correctInvalidForm,
   retryFailedSchema,
+  cancelClose,
+  discardOnClose,
+  saveOnClose,
+  retainAcrossSessions,
+  rejectStaleSave,
+  retryFailedSave,
+  refreshCleanFile,
+  preserveInFlightEdit,
+  editPublishedFile,
 } from "./cases/file/index.js";
 
 describe("File", () => {
@@ -74,5 +83,26 @@ describe("File", () => {
       correctInvalidForm());
     it("protects local edits during schema failure and validates after Retry", () =>
       retryFailedSchema());
+  });
+
+  describe("Unsaved changes and recovery", () => {
+    it("keeps the unsaved tab and sidebar indicator on Cancel", () =>
+      cancelClose());
+    it("discards the draft and reopens the original file without publishing", () =>
+      discardOnClose());
+    it("saves the draft once before closing and reopens the committed text", () =>
+      saveOnClose());
+    it("warns on unload even in another session and restores the draft on return", () =>
+      retainAcrossSessions());
+    it("rejects a stale blob before publication and keeps the local draft", () =>
+      rejectStaleSave());
+    it("keeps the tab open after a failed publish and saves on retry", () =>
+      retryFailedSave());
+    it("loads a remote commit into a clean file and resets undo history", () =>
+      refreshCleanFile());
+    it("preserves edits made while a remote file refresh is in flight", () =>
+      preserveInFlightEdit());
+    it("saves an immediate edit using the blob confirmed by AI publication", () =>
+      editPublishedFile());
   });
 });

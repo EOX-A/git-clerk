@@ -26,3 +26,14 @@ export {
   correctInvalidForm,
   retryFailedSchema,
 } from "./validation.js";
+export {
+  cancelClose,
+  discardOnClose,
+  saveOnClose,
+  retainAcrossSessions,
+  rejectStaleSave,
+  retryFailedSave,
+  refreshCleanFile,
+  preserveInFlightEdit,
+  editPublishedFile,
+} from "./recovery.js";
