@@ -21,6 +21,9 @@ import {
   showManualOnly,
   showDisabledStarter,
   blockReadOnlyCreation,
+  resumeTemporaryDraft,
+  publishTemporaryDraft,
+  reloadTemporaryDraft,
 } from "./cases/sessions/index.js";
 
 describe("Sessions", () => {
@@ -70,5 +73,14 @@ describe("Sessions", () => {
       showDisabledStarter());
     it("blocks creation in a read-only repository, including direct manual URLs", () =>
       blockReadOnlyCreation());
+  });
+
+  describe("Temporary AI sessions", () => {
+    it("keeps the same draft URL and progress when returning to a renamed draft", () =>
+      resumeTemporaryDraft());
+    it("replaces the running, unsaved draft with one numbered session after publication", () =>
+      publishTemporaryDraft());
+    it("returns to an empty composer when a temporary draft URL is reloaded", () =>
+      reloadTemporaryDraft());
   });
 });
