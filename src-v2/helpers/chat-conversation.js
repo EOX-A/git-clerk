@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+import { serializeDraftFiles } from "../api/draft-files.js";
 import { streamedMessage } from "./event-stream.js";
 import { buildChatPrompt } from "./chat-request.js";
 import { createChatDraftStream } from "./chat-draft-stream.js";
@@ -113,6 +114,7 @@ export function createChatConversation({
   const state = reactive({
     messages: [],
     busy: false,
+    reviewInEditor: false,
     phase: "idle",
     progress: "",
     error: "",
@@ -252,9 +254,10 @@ export function createChatConversation({
    *
    * @param {{ text: string, model?: string, attachments?: File[] }} [payload] - User turn input; omitted when retrying a pending save.
    * @param {Object | null} [session] - Active PR session when sending from an existing session workspace.
+   * @param {object} [editor] - Local buffers and editor callback captured at send time.
    * @returns {Promise<void>}
    */
-  const runMethod = async (payload, session) => {
+  const runMethod = async (payload, session, editor) => {
     const current = new AbortController();
     controller = current;
     state.busy = true;
@@ -263,6 +266,9 @@ export function createChatConversation({
       await connect();
       current.signal.throwIfAborted();
       if (payload) {
+        state.reviewInEditor = Boolean(
+          editor && Object.keys(editor.edits).length,
+        );
         const pendingDraft = state.pending;
         state.pending = null;
         let activeSession =
@@ -436,12 +442,19 @@ export function createChatConversation({
         if (activeSession && !createdForUpload) {
           state.phase = "generating";
           state.progress = "Reading the session files…";
-          const currentDraft = await loadDraft(activeSession, current.signal);
+          const currentDraft = await loadDraft(
+            activeSession,
+            current.signal,
+            editor,
+          );
           current.signal.throwIfAborted();
-          if (currentDraft) {
-            state.draft = pendingDraft || currentDraft;
-            state.savedFiles = Object.keys(currentDraft.files);
-          }
+          // Never let an old generated draft replace local edits or a discarded buffer.
+          if (editor && currentDraft?.activeOutsidePR)
+            state.reviewInEditor = true;
+          state.draft = state.reviewInEditor
+            ? currentDraft
+            : pendingDraft || currentDraft;
+          state.savedFiles = Object.keys(currentDraft?.files ?? {});
         }
 
         assistant = reactive({
@@ -576,6 +589,33 @@ export function createChatConversation({
           ? generatedFiles.map(({ path, status }) => ({ path, status }))
           : generatedFiles;
         assistant.fileStage = "generated";
+        // Local turns never enter pending, so Retry cannot publish a manual draft.
+        if (state.reviewInEditor) {
+          state.phase = "preparing";
+          state.progress = "Preparing editor changes…";
+          const files = serializeDraftFiles(
+            await prepare(result.draft, current.signal),
+          );
+          current.signal.throwIfAborted();
+          const entries = Object.entries(files).filter(([path]) =>
+            Object.hasOwn(state.draft?.files ?? {}, path),
+          );
+          const updated = await editor.apply(entries, current.signal);
+          current.signal.throwIfAborted();
+          assistant.fileStage = "review";
+          for (const file of assistant.files)
+            file.status = updated.includes(file.path)
+              ? "Unsaved"
+              : "Preview only";
+          const note = updated.length
+            ? "Review the unsaved changes in the editor. Use Save changes to commit each file."
+            : "The suggestion is available in chat only. No files were saved.";
+          assistant.text = result.markdown
+            ? note
+            : [result.message, note].filter(Boolean).join("\n\n");
+          state.draft = null;
+          return;
+        }
         state.draft = result.draft;
         state.pending = result.draft;
         // Preserve any draft PR created earlier in the turn for media uploads so saveMethod publishes to that same branch.
@@ -603,6 +643,7 @@ export function createChatConversation({
       if (assistant) assistant.streaming = false;
       if (controller === current) {
         state.busy = false;
+        state.reviewInEditor = false;
         state.phase = "idle";
         state.progress = "";
         controller = null;
@@ -616,9 +657,10 @@ export function createChatConversation({
    *
    * @param {{ text: string, model?: string, attachments?: File[] }} payload - User message text, selected model, and attachments.
    * @param {Object | null} [session] - Active PR session when sending inside an existing session workspace.
+   * @param {object} [editor] - Editor context for this turn only.
    * @returns {boolean} True if validation passed and the turn started, false if rejected.
    */
-  const sendMethod = (payload, session) => {
+  const sendMethod = (payload, session, editor) => {
     if (!config.enabled) return false;
     if (state.busy || !payload.text?.trim() || (session && !session.canEdit))
       return false;
@@ -644,7 +686,7 @@ export function createChatConversation({
     }
 
     // Start a new generation, retaining any already-created PR after a failed save.
-    void runMethod(payload, session);
+    void runMethod(payload, session, editor);
     return true;
   };
 

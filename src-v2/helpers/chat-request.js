@@ -45,7 +45,7 @@ export function buildChatPrompt(message, config = getChatConfig()) {
  * turns and appending any existing session draft files as the final context entry.
  *
  * @param {Array<{ role: string, content: string }>} [history=[]] - Prior user and assistant messages.
- * @param {{ files?: Record<string, unknown> } | null | undefined} [draft] - Current session file draft to include in history.
+ * @param {object} [draft] - Current files and optional active and unsaved editor paths.
  * @returns {Array<{ role: string, content: string }>} Bounded conversation history array for the backend payload.
  */
 export function buildChatHistory(history = [], draft) {
@@ -58,11 +58,18 @@ export function buildChatHistory(history = [], draft) {
     .slice(draft ? -39 : -40)
     .map(({ role, content }) => ({ role, content }));
 
-  if (draft)
+  if (draft) {
+    const { files, activePath, unsavedPaths } = draft;
+    const snapshot = {
+      files,
+      ...(activePath ? { active_file: activePath } : {}),
+      ...(unsavedPaths?.length ? { unsaved_files: unsavedPaths } : {}),
+    };
     context.push({
       role: "user",
-      content: `Current draft in Git Clerk. Preserve existing paths, IDs and unmentioned fields. Return complete contents for changed files only; unlisted files stay unchanged.\n${JSON.stringify({ files: draft.files })}`,
+      content: `Current draft in Git Clerk. Use active_file as the default edit target when present. Preserve unsaved edits, existing paths, IDs and unmentioned fields. Return complete contents for changed files only. Unlisted files stay unchanged.\n${JSON.stringify(snapshot)}`,
     });
+  }
 
   return context;
 }

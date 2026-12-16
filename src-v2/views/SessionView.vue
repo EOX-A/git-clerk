@@ -120,14 +120,14 @@ const readOnlyRepo = computed(
   () => gitStore.context?.repository?.permissions?.push === false,
 );
 
-// Explain why chat sending is temporarily blocked (read-only repo, active tree operation, or unsaved editor changes).
+// Local edits are valid chat context. Wait for any in-flight Git writes first.
 const blockedReason = computed(() =>
   newSession.value && readOnlyRepo.value
     ? "This repository is read-only for your current Git broker credentials. You cannot start a new session or save changes."
     : fileOperationPending.value
       ? "Wait for the file operation to finish before asking for another change."
-      : hasUnsaved.value
-        ? "Save or discard your file edits before asking for another change."
+      : fileWorkspaceRef.value?.saving
+        ? "Wait for the file to finish saving before asking for another change."
         : "",
 );
 
@@ -142,7 +142,15 @@ const sendMethod = (payload) => {
   if (blockedReason.value || (!newSession.value && !session.value?.canEdit))
     return false;
 
-  const accepted = conversation.value.sendMethod(payload, session.value);
+  const editor = session.value
+    ? fileWorkspaceRef.value?.chatEditor()
+    : undefined;
+  if (session.value && !editor) return false;
+  const accepted = conversation.value.sendMethod(
+    payload,
+    session.value,
+    editor,
+  );
 
   // Register a local draft UUID in the URL so the in-progress temporary session survives in-app navigation.
   if (accepted && newSession.value && !route.query.draft) {
@@ -168,7 +176,11 @@ const sendMethod = (payload) => {
  * @returns {void}
  */
 const retryChatMethod = () => {
-  if (!blockedReason.value && (newSession.value || session.value?.canEdit))
+  if (
+    !blockedReason.value &&
+    !hasUnsaved.value &&
+    (newSession.value || session.value?.canEdit)
+  )
     conversation.value.retryMethod();
 };
 
@@ -542,11 +554,12 @@ onUnmounted(() => {
           :session="session"
           :messages="messages"
           :busy="chat.busy"
+          :review-in-editor="chat.reviewInEditor"
           :phase="chat.phase"
           :progress="chat.progress"
           :blocked-reason="blockedReason"
           :error="chat.error"
-          :can-retry="Boolean(chat.pending) && !blockedReason"
+          :can-retry="Boolean(chat.pending) && !blockedReason && !hasUnsaved"
           :can-stop="chat.busy && chat.phase !== 'saving'"
           :on-retry="retryChatMethod"
           :on-stop="conversation.cancelMethod"
@@ -568,12 +581,22 @@ onUnmounted(() => {
           :on-open-changes="handleOpenChangesMethod"
           :on-send="sendMethod"
         >
-          <!-- Fallback navigation link if automatic routing after initial publication is interrupted -->
-          <template
-            v-if="newSession && chat.completed && !chat.busy"
-            #after-progress
-          >
+          <template #after-progress>
+            <p
+              v-if="
+                fileWorkspaceRef?.chatNotice &&
+                !blockedReason &&
+                session?.canEdit &&
+                !chat.busy
+              "
+              role="status"
+              class="break-words text-ui text-muted"
+            >
+              {{ fileWorkspaceRef.chatNotice }}
+            </p>
+            <!-- Fallback navigation link if automatic routing after initial publication is interrupted -->
             <button
+              v-if="newSession && chat.completed && !chat.busy"
               type="button"
               class="rounded px-3 py-2 text-primary hover:bg-hover"
               @click="openPublishedMethod"

@@ -24,6 +24,7 @@ const label = computed(
     ({
       generating: "Generating files",
       generated: "Generated files",
+      review: "Suggested edits",
       publishing: "Saving files",
       failed: "Files not saved",
       unconfirmed: "Save unconfirmed",
@@ -50,7 +51,7 @@ const usesTemplate = (path) =>
  * @returns {string} Status badge text (`"Saved"`, `"Saving"`, `"Incomplete"`, or `"Generated"`).
  */
 const fileStatus = (file) =>
-  props.stage === "saved"
+  props.stage === "saved" || props.stage === "review"
     ? file.status || "Saved"
     : props.stage === "publishing"
       ? "Saving"
@@ -256,7 +257,9 @@ const toggleMethod = (path, open) => {
             Preview limited to 50,000 characters.
           </p>
           <button
-            v-if="stage === 'saved' && onOpenFile"
+            v-if="
+              (stage === 'saved' || file.status === 'Unsaved') && onOpenFile
+            "
             type="button"
             class="m-2 rounded-md px-2 py-1 text-ui font-medium text-primary hover:bg-hover"
             @click="onOpenFile(file.path)"

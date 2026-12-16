@@ -476,9 +476,23 @@ The OSC example uses the chat profile because the backend's generic JSON profile
 The frontend parses the requested JSON from the chat profile's text response,
 including fenced JSON and trailing citations. Follow-up chat requests include
 `X-Git-Session-Branch` so the agentic backend can
-constrain Git tools to the currently open branch. The frontend sends final files
-to `POST /api/git/publish` on the Git broker, reads back the corresponding PR,
-and uses the confirmed commit to refresh the editor. Chat and Git use separate URLs.
+constrain Git tools to the currently open branch.
+
+**Editing with chat.** In a session, open a file and ask for a change. The last
+entry in `history` contains the eligible PR files, the active file (even if
+unchanged in the PR) and unsaved text from other tabs. The entry identifies
+`active_file` and `unsaved_files` when present. Editor text takes precedence over
+Git, including when the text is empty. The preset's extension filter applies to
+all three sources. Deleted and unreadable files are skipped. The combined
+context is limited to 100 files and 200,000 characters.
+
+If you have unsaved edits or the active file is outside the PR changes, chat
+applies suggestions to existing context files as undoable editor changes.
+Review each tab and choose **Save changes** to commit it. New paths and
+suggestions that could not be applied safely remain **Preview only** in chat.
+For clean PR edits the configured publishing behavior still applies. When
+publishing, the frontend sends final files to `POST /api/git/publish` on the Git
+broker, reads back the PR and refreshes the editor at the confirmed commit.
 
 Publishing sends complete generated files without schema checks or repository
 preflight requests. For GitHub updates, the broker builds from the session branch
@@ -577,7 +591,7 @@ The chat configuration supports:
 | `preset.prTitle`                               | Title template for new AI PRs. Default: `<title> (<username>)`. `<id>` is also available. An explicit `publishing.prTitle` overrides it.                                                          |
 | `preset.promptInstructions`                    | Short content-specific instruction before the shared response contract. Counts toward the backend prompt limit.                                                                                   |
 | `preset.context.inputField`                    | Optional backend field receiving the current `outputFile` text; use `markdownSection` for the Markdown editor. Unset by default.                                                                  |
-| `preset.context.extensions`                    | Which changed files supply follow-up context; `[]` includes readable text files. This does not restrict publication paths. JSON is decoded when possible; Markdown and other text remain strings. |
+| `preset.context.extensions`                    | File extensions allowed in chat context. `[]` includes all readable text. Git Clerk decodes JSON when possible and keeps other text as strings.                                                   |
 | `preset.ui`                                    | Assistant/panel names, heading, description, initial/follow-up placeholders, session title, welcome/read-only welcome, progress wording, footer, disabled message and suggestion buttons.         |
 | `features`                                     | Attachments and model selector visibility; manual session creation visibility. When `attachments` is enabled, attached files are uploaded via `mediaUpload` and sent to `/api/generate`.          |
 | `mediaUpload`                                  | Top-level media upload configuration: `enabled`, `target` (`"repo"` \| `"bucket"` \| `"custom"`), `path` (default `"assets"`), `maxFileSize` (default 25 MiB), `urlTemplate`, and `customUpload`. |
@@ -589,15 +603,15 @@ The chat configuration supports:
 `public/config-v2.js` includes two complete chat examples: OSC and the narrative
 editor (`NARRATIVE_CHAT_CONFIG`). Switch by commenting out one assignment and
 uncommenting the other; keep only one active and reload the app. The narrative example uses `generic-eox`,
-`profile: "markdown_editor"`, `output_format: "markdown"`, and
+`profile: "storytelling"`, `output_format: "markdown"`, and
 `outputFile: "stories/<id>.md"`. For a new chat, Git Clerk requests a short title
 through the existing text mode of `/api/generate` while the main reply streams.
 It builds `<id>` from the title with a short random suffix. If title generation
 fails, Git Clerk uses the draft title, a Markdown heading, or the first prompt.
 The narrative preset's PR title is `Publish: <title> (<username>)`. Follow-up
-requests keep the existing file path and send the current file in
-`preset.context.inputField: "markdownSection"`, matching the existing backend.
-Other raw-output profiles can configure their own input field (for example `markdown`).
+requests use the active Markdown file, including paths outside the new-story
+template. The storytelling preset also sends its current text in `markdown`
+through `preset.context.inputField`.
 
 The top-level `schemaMap` entry for `/stories/<id>.md` uses `output: "Story"`:
 the form edits `{ Story: markdown }`, while Git receives the original Markdown text.
@@ -702,7 +716,8 @@ submission, background refresh and error recovery. The [files list spec](cypress
 covers the Changes drawer, file tabs and saved PR diffs. The [file browser spec](cypress/e2e/file-browser.cy.js)
 covers repository tree navigation, retries, revision changes, file indicators
 and context menus. It also tests file creation, rename recovery, deletion,
-name validation and protection against conflicting edits. To run one spec,
+name validation and protection against conflicting edits. The [chat spec](cypress/e2e/chat.cy.js)
+covers editor context, local review and automatic publication of clean PR edits. To run one spec,
 start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
@@ -710,6 +725,7 @@ npm run test:ga -- --spec cypress/e2e/sessions.cy.js
 npm run test:ga -- --spec cypress/e2e/session-actions.cy.js
 npm run test:ga -- --spec cypress/e2e/files-list.cy.js
 npm run test:ga -- --spec cypress/e2e/file-browser.cy.js
+npm run test:ga -- --spec cypress/e2e/chat.cy.js
 ```
 
 #### Compile and Minify for Production

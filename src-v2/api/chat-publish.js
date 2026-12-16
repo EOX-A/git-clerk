@@ -1,4 +1,4 @@
-import { checkDraftFiles } from "./draft-files.js";
+import { serializeDraftFiles } from "./draft-files.js";
 import {
   brokerAuthor,
   brokerGitUsername,
@@ -66,15 +66,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
     );
 
   // Validate repository-relative paths and serialize non-string JSON objects with 2-space indentation.
-  const entries = checkDraftFiles(bundle);
-  const files = Object.fromEntries(
-    entries.map(([path, content]) => [
-      path,
-      typeof content === "string"
-        ? content
-        : JSON.stringify(content, null, 2) + "\n",
-    ]),
-  );
+  const files = serializeDraftFiles(bundle);
   const defaultPrBody = formatChatPrBody(
     config.publishing.prBody,
     Object.keys(files),
@@ -234,7 +226,7 @@ export async function publishChatFiles(context, bundle, attempt = {}, session) {
     session: published,
     beforeSha: attempt.result.base_commit_sha || attempt.beforeSha,
     commitSha,
-    files: entries.map(([path]) => ({ path })),
+    files: Object.keys(files).map((path) => ({ path })),
     documents,
   };
 }

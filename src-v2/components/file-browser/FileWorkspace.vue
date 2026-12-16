@@ -21,7 +21,7 @@ import {
   formValue,
 } from "@/helpers/file-editor.js";
 import { previewMediaType } from "@/helpers/media-preview.js";
-import { getChatConfig } from "@/helpers/chat-config.js";
+import { chatContextIncludes, getChatConfig } from "@/helpers/chat-config.js";
 import { FileContent, FileDialog, FileToolbar } from "@/components/file";
 import useFileDocuments from "@/helpers/use-file-documents.js";
 import {
@@ -582,7 +582,97 @@ const openChangesMethod = () => {
   drawerOpen.value = true;
 };
 
+// Match the preset's extension filter before identifying a file as the chat target.
+const chatPath = computed(() => {
+  const doc = editorDocument.value;
+  const path = activePath.value;
+  return path &&
+    !doc?.removed &&
+    !doc?.unavailable &&
+    !doc?.error &&
+    chatContextIncludes(path)
+    ? path
+    : null;
+});
+
+const chatNotice = computed(() => {
+  if (dirtyPaths.value.some((path) => !chatContextIncludes(path)))
+    return "Some unsaved files are excluded by this chat preset. Review suggested edits before saving.";
+  if (dirtyPaths.value.length)
+    return "Chat uses your unsaved edits. Review the result in the editor before saving.";
+  if (
+    chatPath.value &&
+    !files.value.some((file) => file.path === chatPath.value)
+  )
+    return `Chat will include ${chatPath.value}. Review suggested edits before saving.`;
+  return "";
+});
+
+/**
+ * Capture the exact buffers submitted to chat. Only apply a completed reply to
+ * the same mounted workspace and revision, through the normal undoable editor.
+ * @returns {object} File context and a callback for applying local suggestions.
+ */
+const chatEditorMethod = () => {
+  const session = fileSession.value;
+  const path = chatPath.value;
+  const edits = Object.fromEntries(
+    dirtyPaths.value.map((key) => [key, documents.value[key].text]),
+  );
+
+  /**
+   * Load affected PR documents first, then synchronously record each edit.
+   * @param {Array<[string, string]>} entries - File paths and complete replacement text.
+   * @param {AbortSignal} signal - Current generation cancellation signal.
+   * @returns {Promise<string[]>} Paths updated in the editor.
+   */
+  const apply = async (entries, signal) => {
+    const current = () =>
+      workspace.value &&
+      fileSession.value?.canEdit &&
+      fileSession.value.number === session.number &&
+      fileSession.value.branch === session.branch &&
+      fileSession.value.headSha === session.headSha;
+    if (!current()) return [];
+    for (const [key] of entries) {
+      signal.throwIfAborted();
+      await loadMethod(key);
+      if (!current()) return [];
+    }
+    signal.throwIfAborted();
+    const updated = [];
+    for (const [key, text] of entries) {
+      const doc = documents.value[key];
+      if (
+        !doc?.loaded ||
+        doc.saving ||
+        doc.removed ||
+        doc.unavailable ||
+        doc.error ||
+        (Object.hasOwn(edits, key)
+          ? doc.text !== edits[key]
+          : doc.headSha !== session.headSha || doc.text !== doc.savedText)
+      )
+        continue;
+      changeMethod(key, text);
+      if (doc.text !== doc.savedText) {
+        openFileMethod(key);
+        updated.push(key);
+      }
+    }
+    if (updated.includes(path)) openFileMethod(path);
+    return updated;
+  };
+
+  return { activePath: path, edits, apply };
+};
+
 defineExpose({
+  chatEditor: chatEditorMethod,
+  chatNotice,
+  saving: computed(() =>
+    Object.values(documents.value).some((doc) => doc.saving),
+  ),
   openFile: openFileMethod,
   openChanges: openChangesMethod,
 });

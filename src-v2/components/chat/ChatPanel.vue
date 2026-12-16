@@ -34,6 +34,7 @@ const props = defineProps({
   },
   expandOnDock: Boolean,
   busy: Boolean,
+  reviewInEditor: Boolean,
   phase: { type: String, default: "idle" },
   progress: { type: String, default: "" },
   blockedReason: { type: String, default: "" },
@@ -305,6 +306,7 @@ const headerPointerDownMethod = (event) => {
         <ChatProgress
           v-if="!isReadOnly"
           :existing-session="Boolean(session)"
+          :review-in-editor="reviewInEditor"
           :busy="busy"
           :phase="phase"
           :progress="progress"
@@ -318,7 +320,7 @@ const headerPointerDownMethod = (event) => {
         <!-- Optional slot after progress controls -->
         <slot name="after-progress" />
 
-        <!-- Status notice when chat sending is temporarily blocked (e.g. unsaved manual file edits) -->
+        <!-- Status notice while file operations temporarily block sending -->
         <p
           v-if="!isReadOnly && blockedReason"
           role="status"

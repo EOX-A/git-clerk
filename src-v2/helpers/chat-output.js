@@ -45,7 +45,7 @@ export function chatDraftIdentity(...titles) {
  * an existing session draft or a newly generated draft ID, reusing any single matching PR file.
  *
  * @param {string | null | undefined} template - Configured `outputFile` path template.
- * @param {{ id?: string, files?: Record<string, unknown> } | null | undefined} draft - Current session draft with existing file map.
+ * @param {{ id?: string, activePath?: string, files?: Record<string, unknown> } | null | undefined} draft - Current session draft with existing file map.
  * @param {string} [id=draft?.id] - Candidate draft slug ID to substitute for `<id>`.
  * @returns {string | null} Resolved workspace-relative file path, or `null` when unset or unresolved; throws if ambiguous.
  */
@@ -53,6 +53,16 @@ export function chatOutputPath(template, draft, id = draft?.id) {
   if (!template) return null;
   const path = template.replace(/^\//, "");
   if (!path.includes("<id>")) return path;
+
+  // An open repository story may predate the naming template for new stories.
+  const active = draft?.activePath;
+  if (
+    active &&
+    Object.hasOwn(draft.files ?? {}, active) &&
+    (matchesFilePath(active, path) ||
+      (path.endsWith(".md") && active.toLowerCase().endsWith(".md")))
+  )
+    return active;
 
   // Substitute `<id>` only when the ID is a clean lowercase kebab-case slug.
   const resolved =

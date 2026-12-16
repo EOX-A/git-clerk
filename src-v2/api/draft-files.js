@@ -37,3 +37,19 @@ export function checkDraftFiles(bundle) {
 
   return entries;
 }
+
+/**
+ * Use the same text representation for editor suggestions and broker writes.
+ * @param {object} bundle - Prepared chat draft.
+ * @returns {Record<string, string>} Validated paths and serialized file contents.
+ */
+export function serializeDraftFiles(bundle) {
+  return Object.fromEntries(
+    checkDraftFiles(bundle).map(([path, content]) => [
+      path,
+      typeof content === "string"
+        ? content
+        : JSON.stringify(content, null, 2) + "\n",
+    ]),
+  );
+}

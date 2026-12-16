@@ -301,14 +301,15 @@ export function publishChatDraft(bundle, attempt, session) {
 }
 
 /**
- * Load all eligible non-removed changed text files from an existing session
- * branch so follow-up AI chat turns receive the current branch state as context.
+ * Combine the PR's text files with the active file and unsaved editor buffers.
+ * Count each eligible path once, using the editor version before the Git version.
  *
  * @param {Object} session - Active PR session to read changed files from.
  * @param {AbortSignal} [signal] - Optional abort signal to cancel in-flight reads.
- * @returns {Promise<{ title: string, files: Record<string, any> } | null>} Draft context map of file paths to parsed/text contents, or `null` when no matching files exist.
+ * @param {object} [editor] - Editor snapshot captured when the prompt was submitted.
+ * @returns {Promise<object | null>} Draft context, or null when no eligible files exist.
  */
-export async function readSessionDraft(session, signal) {
+export async function readSessionDraft(session, signal, editor) {
   const context = useGitStore().context;
   const { files, incomplete } = await sessionFiles(context, session, signal);
 
@@ -318,28 +319,45 @@ export async function readSessionDraft(session, signal) {
       "The changed-file list is incomplete. Refresh the session before using chat.",
     );
 
-  // Filter out deleted files and paths excluded by the active chat preset's context extension filter.
-  const paths = files.filter(
-    (file) => file.status !== "removed" && chatContextIncludes(file.path),
-  );
-  if (paths.length > 100)
+  const status = new Map(files.map((file) => [file.path, file.status]));
+  const edits = editor?.edits ?? {};
+  const paths = new Set([...status.keys(), ...Object.keys(edits)]);
+  if (editor?.activePath) paths.add(editor.activePath);
+  for (const path of paths) {
+    if (status.get(path) === "removed" || !chatContextIncludes(path))
+      paths.delete(path);
+  }
+  if (paths.size > 100)
     throw new Error("This session has too many files for one chat request.");
-  if (!paths.length) return null;
 
-  const contents = {};
+  const contents = Object.create(null);
   let size = 0;
 
-  // Read each eligible file sequentially and enforce a 200 KB total payload budget for LLM context.
-  for (const { path } of paths) {
-    const content = await fileContent(context, session, path, signal);
-    if (content.text === null) continue;
-    size += content.text.length;
+  for (const path of paths) {
+    const text = Object.hasOwn(edits, path)
+      ? edits[path]
+      : (await fileContent(context, session, path, signal)).text;
+    if (text === null) continue;
+    size += text.length;
     if (size > 200_000)
       throw new Error(
         "This session's files are too large for one chat request.",
       );
-    contents[path] = chatContextContent(content.text, path);
+    contents[path] = chatContextContent(text, path);
   }
 
-  return { title: session.title, files: contents };
+  if (!Object.keys(contents).length) return null;
+  const activePath =
+    editor?.activePath && Object.hasOwn(contents, editor.activePath)
+      ? editor.activePath
+      : null;
+  return {
+    title: session.title,
+    files: contents,
+    activePath,
+    unsavedPaths: Object.keys(edits).filter((path) =>
+      Object.hasOwn(contents, path),
+    ),
+    activeOutsidePR: Boolean(activePath && !status.has(activePath)),
+  };
 }

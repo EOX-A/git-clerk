@@ -10,6 +10,7 @@ import { getChatConfig } from "@/helpers/chat-config.js";
 const props = defineProps({
   busy: Boolean,
   existingSession: Boolean,
+  reviewInEditor: Boolean,
   phase: { type: String, default: "idle" },
   progress: { type: String, default: "" },
   error: { type: String, default: "" },
@@ -27,9 +28,11 @@ const draftAction = computed(() =>
 );
 
 const steps = computed(() =>
-  savingEnabled
-    ? ["Generate content", "Prepare files", draftAction.value]
-    : ["Generate content"],
+  props.reviewInEditor
+    ? ["Generate content", "Review in editor"]
+    : savingEnabled
+      ? ["Generate content", "Prepare files", draftAction.value]
+      : ["Generate content"],
 );
 
 // Map the active phase identifier to its zero-based step index in the ordered progress list.
