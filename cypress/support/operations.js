@@ -17,6 +17,7 @@ import unavailable from "../fixtures/git/unavailable.json";
  * a name or SHA check.
  * @param {object} [options] - Per-test branch behavior.
  * @param {object} [options.destination] - Expected publish target, if any.
+ * @param {Promise<void>} [options.release] - Hold the publish response until resolved.
  * @param {object} [options.remote] - Live blob that differs from the displayed tree.
  * @param {boolean} [options.mismatch] - Return a different copy after publishing.
  * @param {boolean} [options.failDelete] - Reject deletion after verifying the copy.
@@ -24,6 +25,7 @@ import unavailable from "../fixtures/git/unavailable.json";
  */
 export function mockOperations({
   destination,
+  release,
   remote,
   mismatch,
   failDelete,
@@ -62,7 +64,7 @@ export function mockOperations({
     },
   ).as("branchFile");
 
-  cy.intercept("POST", "/api/git/publish", (req) => {
+  cy.intercept("POST", "/api/git/publish", async (req) => {
     expect(destination, "expected publication").to.exist;
     const isCopy = destination.path === copy.path;
     expect(reads, "preflight checks").to.deep.equal(
@@ -73,6 +75,7 @@ export function mockOperations({
       [destination.path]: isCopy ? contents[original.path] : "",
     });
     const { workspace, receipt } = publishedFile(destination, mismatch);
+    await release;
     current = workspace;
     req.reply({ body: receipt });
   }).as("publish");

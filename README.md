@@ -731,7 +731,10 @@ form and source. The built-in viewer loads [media fixtures](cypress/fixtures/git
 for image, audio, video and PDF tests. These cover PDF scrolling, zoom limits,
 corrupt files, a simulated page error and switching tabs during a pending read.
 The [chat spec](cypress/e2e/chat.cy.js) covers editor context, local review
-and automatic publication of clean PR edits. To run one spec,
+and automatic publication of clean PR edits. Composer tests check preset
+suggestions, keyboard input, model selection, attachment controls and formatted
+prompt limits. They also check that chat blocks duplicate sends and respects
+read-only sessions, pending saves and file operations. To run one spec,
 start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
