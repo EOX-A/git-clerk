@@ -696,11 +696,13 @@ mode. Both launch v2 with a synthetic profile. The [shared setup](cypress/suppor
 uses local fixtures for API responses.
 
 The [sessions spec](cypress/e2e/sessions.cy.js) covers listing, filtering,
-manual creation and temporary AI sessions. To run it alone, start
-`npm run test:serve` and run the following in a second terminal.
+manual creation and temporary AI sessions. The [session actions spec](cypress/e2e/session-actions.cy.js)
+covers PR details, branch copying, renaming and deletion. To run either spec
+alone, start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
 npm run test:ga -- --spec cypress/e2e/sessions.cy.js
+npm run test:ga -- --spec cypress/e2e/session-actions.cy.js
 ```
 
 #### Compile and Minify for Production
