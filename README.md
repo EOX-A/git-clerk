@@ -722,8 +722,12 @@ line endings and unsupported files. It also checks custom fields, dynamic
 options, raw Markdown saves and schema validation. Recovery cases cover
 unsaved edits across tabs and sessions, unload warnings, save conflicts,
 broker retries, delayed refreshes and editing a newly published AI file.
-The [chat spec](cypress/e2e/chat.cy.js)
-covers editor context, local review and automatic publication of clean PR edits. To run one spec,
+The [file preview spec](cypress/e2e/file-preview.cy.js) checks pane switching,
+split resizing, iframe updates, message sender validation, read-only access
+and preview continuity while a new session is published. It uses a local
+[preview fixture](cypress/fixtures/narrative-preview.html).
+The [chat spec](cypress/e2e/chat.cy.js) covers editor context, local review
+and automatic publication of clean PR edits. To run one spec,
 start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
@@ -732,6 +736,7 @@ npm run test:ga -- --spec cypress/e2e/session-actions.cy.js
 npm run test:ga -- --spec cypress/e2e/files-list.cy.js
 npm run test:ga -- --spec cypress/e2e/file-browser.cy.js
 npm run test:ga -- --spec cypress/e2e/file.cy.js
+npm run test:ga -- --spec cypress/e2e/file-preview.cy.js
 npm run test:ga -- --spec cypress/e2e/chat.cy.js
 ```
 

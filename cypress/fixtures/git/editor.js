@@ -27,19 +27,27 @@ export const oversized = {
   size: 1024 * 1024 + 1,
 };
 
+export const storySchema = {
+  title: "Story",
+  type: "object",
+  properties: { Story: { type: "string", format: "textarea" } },
+};
 export const schemas = [
   ...schemaMap,
   {
     path: "/stories/<id>.md",
     output: "Story",
-    schema: {
-      title: "Story",
-      type: "object",
-      properties: { Story: { type: "string", format: "textarea" } },
-    },
+    schema: storySchema,
     preview: "/narrative-preview.html",
   },
 ];
+
+export const reportSchema = {
+  path: "/reports/<id>.md",
+  output: "Story",
+  url: "/schemas/story.json",
+  preview: "/narrative-preview.html",
+};
 
 /**
  * Build a Git broker file response for text or an explicit binary payload.

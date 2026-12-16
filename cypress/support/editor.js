@@ -6,6 +6,17 @@ import { readOnly } from "../fixtures/git/operations.js";
 import { session } from "../fixtures/git/changes.js";
 
 /**
+ * Serve the same-origin preview before opening a saved file or generating a draft.
+ * @returns {void} Registers the local iframe and its request alias.
+ */
+export function mockNarrativePreview() {
+  cy.intercept("GET", "/narrative-preview.html*", {
+    fixture: "narrative-preview.html",
+    headers: { "content-type": "text/html" },
+  }).as("preview");
+}
+
+/**
  * Open an editor backed by file fixtures and, optionally, one expected save.
  * @param {object[]} files - File fixtures in tab order.
  * @param {object} [options] - Per-case editor controls.
@@ -34,10 +45,7 @@ export function openEditor(
       { body: readOnly },
     );
   }
-  cy.intercept("GET", "/narrative-preview.html*", {
-    fixture: "narrative-preview.html",
-    headers: { "content-type": "text/html" },
-  }).as("preview");
+  mockNarrativePreview();
   cy.intercept("GET", pull, (req) => {
     req.reply({ body: { ...details, head_sha: head } });
   }).as("details");

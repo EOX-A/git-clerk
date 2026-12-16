@@ -5,24 +5,48 @@
   </head>
   <body>
     <textarea aria-label="Narrative"></textarea>
+    <button id="apply">Apply</button>
+    <button id="undo" disabled>Undo</button>
+    <button id="redo" disabled>Redo</button>
+    <button id="start">Start loading</button>
+    <button id="stop">Stop loading</button>
     <script>
-      // A browser textarea normalizes CRLF to LF. Echo that initial value once.
-      window.addEventListener("message", function receive(event) {
+      const field = document.querySelector("textarea");
+      let initial = true;
+      function send(type, detail) {
+        parent.postMessage({ type, detail }, location.origin);
+      }
+      function apply() {
+        send("SCHEMA_DATA_PREVIEW_UPDATE", { Story: field.value });
+      }
+      document.querySelector("#apply").onclick = apply;
+      document.querySelector("#undo").onclick = () =>
+        send("SCHEMA_DATA_EDITOR_UNDO");
+      document.querySelector("#redo").onclick = () =>
+        send("SCHEMA_DATA_EDITOR_REDO");
+      document.querySelector("#start").onclick = () =>
+        send("ENABLE_LOADER_POSTMESSAGE");
+      document.querySelector("#stop").onclick = () =>
+        send("DISABLE_LOADER_POSTMESSAGE");
+
+      window.addEventListener("message", (event) => {
         if (
           event.source !== parent ||
+          event.origin !== location.origin ||
           event.data?.type !== "SCHEMA_DATA_EDITOR_UPDATE"
         )
           return;
-        window.removeEventListener("message", receive);
-        const field = document.querySelector("textarea");
-        field.value = event.data.detail.Story;
-        parent.postMessage(
-          {
-            type: "SCHEMA_DATA_PREVIEW_UPDATE",
-            detail: { Story: field.value },
-          },
-          event.origin,
-        );
+        const { detail, readOnly, undo, redo } = event.data;
+        field.value = detail.Story;
+        field.readOnly = readOnly;
+        document.querySelector("#apply").disabled = readOnly;
+        document.querySelector("#undo").disabled = !undo;
+        document.querySelector("#redo").disabled = !redo;
+        // Echo the textarea's LF-normalized value only once on initial load.
+        if (initial) {
+          initial = false;
+          apply();
+        }
       });
     </script>
   </body>
