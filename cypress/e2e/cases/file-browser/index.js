@@ -9,3 +9,19 @@ export {
   openFolderMenu,
   navigateFileMenu,
 } from "./tree.js";
+export {
+  createRootFile,
+  createNestedFile,
+  cancelInlineEdit,
+  cancelByCollapse,
+  rejectLocalNames,
+  rejectRemoteName,
+  renameTextFile,
+  preserveUnverifiedOriginal,
+  recoverFailedRemoval,
+  cancelDeletion,
+  deleteFile,
+  protectUnsavedFile,
+  protectChangedFile,
+  hideReadOnlyActions,
+} from "./operations.js";

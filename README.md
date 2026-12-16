@@ -701,8 +701,9 @@ covers PR details, branch copying, renaming, deletion, permissions, review
 submission, background refresh and error recovery. The [files list spec](cypress/e2e/files-list.cy.js)
 covers the Changes drawer, file tabs and saved PR diffs. The [file browser spec](cypress/e2e/file-browser.cy.js)
 covers repository tree navigation, retries, revision changes, file indicators
-and context menus. To run one spec, start `npm run test:serve` and choose a
-command in a second terminal.
+and context menus. It also tests file creation, rename recovery, deletion,
+name validation and protection against conflicting edits. To run one spec,
+start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
 npm run test:ga -- --spec cypress/e2e/sessions.cy.js

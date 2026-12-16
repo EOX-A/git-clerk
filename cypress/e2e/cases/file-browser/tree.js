@@ -1,4 +1,5 @@
-import { mockFiles, visitSession } from "../../../support/files.js";
+import { mockFiles } from "../../../support/files.js";
+import { openTree, panel, row } from "../../../support/tree.js";
 import {
   added,
   modified,
@@ -16,7 +17,6 @@ import {
   readmeText,
 } from "../../../fixtures/git/tree.js";
 
-const panel = "#drawer-files";
 const openDot = '[aria-label="Open in tabs"]';
 const keys = Cypress.Keyboard.Keys;
 
@@ -57,26 +57,6 @@ function mockTree(allowSave = false) {
       body: annual,
     }).as("savedAnnual");
   }
-}
-
-/**
- * Visit the session and switch the drawer from Changes to Files.
- * @returns {void} Opens the tree, including when its root read fails.
- */
-function openTree() {
-  visitSession();
-  cy.get('button[aria-controls="session-file-drawer"]').click();
-  cy.get('[role="tab"][aria-controls="drawer-files"]').click();
-  cy.get(panel).should("be.visible");
-}
-
-/**
- * Find a row by its repository path, including when names repeat.
- * @param {string} path - File or folder path.
- * @returns {Cypress.Chainable} Matching tree button.
- */
-function row(path) {
-  return cy.get(`${panel} button[title="${path}"]`);
 }
 
 /**
