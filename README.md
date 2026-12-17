@@ -734,8 +734,24 @@ The [chat spec](cypress/e2e/chat.cy.js) covers editor context, local review
 and automatic publication of clean PR edits. Composer tests check preset
 suggestions, keyboard input, model selection, attachment controls and formatted
 prompt limits. They also check that chat blocks duplicate sends and respects
-read-only sessions, pending saves and file operations. To run one spec,
-start `npm run test:serve` and choose a command in a second terminal.
+read-only sessions, pending saves and file operations. Generation tests use
+[local chat fixtures](cypress/fixtures/chat/generation.js) to check streamed
+narrative and catalogue previews, title updates, tool activity, Markdown
+rendering, cancellation and recovery after failed requests. History tests check
+the welcome card, conversation isolation, scrolling and unload warnings.
+
+The [chat publishing spec](cypress/e2e/chat-publishing.cy.js) checks draft creation,
+manual and automatic updates, retrying uncertain writes and per-message diffs.
+Its [branch fixture](cypress/fixtures/chat/publishing.js) records file contents
+at each revision so tests can verify exactly what changed across turns.
+The [media upload spec](cypress/e2e/media-upload.cy.js) checks attachment limits,
+inline AI context, asset commits, custom uploaders and preview messages.
+The [workspace spec](cypress/e2e/workspace.cy.js) covers navigation, responsive
+layout, keyboard controls, reduced motion, notifications, profile changes and
+provider links. A [Luigi message fixture](cypress/fixtures/luigi.js) supplies
+host events without a live Luigi deployment.
+
+To run one spec, start `npm run test:serve` and choose a command in a second terminal.
 
 ```sh
 npm run test:ga -- --spec cypress/e2e/sessions.cy.js
@@ -745,6 +761,9 @@ npm run test:ga -- --spec cypress/e2e/file-browser.cy.js
 npm run test:ga -- --spec cypress/e2e/file.cy.js
 npm run test:ga -- --spec cypress/e2e/file-preview.cy.js
 npm run test:ga -- --spec cypress/e2e/chat.cy.js
+npm run test:ga -- --spec cypress/e2e/chat-publishing.cy.js
+npm run test:ga -- --spec cypress/e2e/media-upload.cy.js
+npm run test:ga -- --spec cypress/e2e/workspace.cy.js
 ```
 
 #### Compile and Minify for Production

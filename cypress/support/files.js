@@ -28,7 +28,7 @@ export function mockFiles({
 } = {}) {
   const pull = `/api/git/pulls/${pr.number}`;
   let saved = false;
-  cy.intercept("GET", pull, (req) => {
+  cy.intercept({ method: "GET", pathname: pull }, (req) => {
     req.reply({
       body: {
         ...pr,
@@ -37,7 +37,7 @@ export function mockFiles({
       },
     });
   }).as("details");
-  cy.intercept("GET", `${pull}/files`, (req) => {
+  cy.intercept({ method: "GET", pathname: `${pull}/files` }, (req) => {
     const list = saved
       ? entries.map((entry) =>
           entry.filename === savedChange.filename ? savedChange : entry,

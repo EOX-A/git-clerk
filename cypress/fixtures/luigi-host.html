@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Local Luigi host</title>
+    <script>
+      window.addEventListener("message", (event) => {
+        if (
+          event.origin === location.origin &&
+          event.data?.msg === "luigi.get-context"
+        ) {
+          document.body.dataset.requested = "true";
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <iframe title="Git Clerk" src="/" width="1200" height="700"></iframe>
+  </body>
+</html>

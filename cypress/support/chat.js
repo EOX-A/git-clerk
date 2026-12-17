@@ -6,34 +6,30 @@ import created from "../fixtures/git/session-created.json";
 import { editorBlob } from "../fixtures/git/editor.js";
 import { manualCommit } from "../fixtures/git/recovery.js";
 import title from "../fixtures/chat/title.json";
+import { eventFrame, success } from "../fixtures/chat/generation.js";
 
 /**
- * Reply to the parallel title and streaming content requests for a first turn.
- * @param {object} reply - Final chat payload for the stream.
+ * Reply to title requests separately so they never consume a conversation turn.
+ * @param {object|object[]} reply - A reusable payload or an ordered list of turn responses.
  * @param {object} [timing] - Optional promises controlling when each response arrives.
  * @param {Promise<void>} [timing.titleReady] - Release the generated title.
  * @param {Promise<void>} [timing.replyReady] - Release the final chat stream.
  * @returns {void} Registers the generation fixture and request alias.
  */
 export function mockChat(reply, { titleReady, replyReady } = {}) {
+  const turns = Array.isArray(reply) ? [...reply] : null;
   cy.intercept("POST", "/api/generate", async (req) => {
     if (req.body.stream === false && req.body.output_format === "text") {
       await titleReady;
       return req.reply({ body: title });
     }
     expect(req.body.stream).to.equal(true);
+    const payload = turns ? turns.shift() : reply;
+    expect(payload, "fixture for this generation turn").to.exist;
     await replyReady;
     req.reply({
       headers: { "content-type": "text/event-stream" },
-      body: [
-        "event: STATE_DELTA",
-        `data: ${JSON.stringify(reply)}`,
-        "",
-        "event: RUN_FINISHED",
-        'data: {"status":"success"}',
-        "",
-        "",
-      ].join("\n"),
+      body: eventFrame("STATE_DELTA", payload) + success,
     });
   }).as("generate");
 }
@@ -102,4 +98,59 @@ export function mockPublication(ready, edit) {
       })),
     },
   });
+}
+
+/**
+ * Deliver one generation in controlled pieces. Cypress buffers intercepted HTTP
+ * responses, so use a browser stream for incremental reads. Other requests,
+ * including parallel title generation, still use the normal intercepts.
+ * @returns {object} Cypress commands to start, advance and finish this stream.
+ */
+export function mockChatStream() {
+  const started = Promise.withResolvers();
+  let controller;
+  let signal;
+  cy.on("window:before:load", (win) => {
+    const fetch = win.fetch.bind(win);
+    win.fetch = (url, options) => {
+      if (url !== "/api/generate" || options?.method !== "POST")
+        return fetch(url, options);
+      const request = JSON.parse(options.body);
+      if (!request.stream) return fetch(url, options);
+      expect(controller, "one generation request").to.be.undefined;
+      signal = options.signal;
+      const body = new win.ReadableStream({
+        start(stream) {
+          controller = stream;
+        },
+      });
+      started.resolve(request);
+      return Promise.resolve(
+        new win.Response(body, {
+          headers: { "content-type": "text/event-stream" },
+        }),
+      );
+    };
+  });
+
+  // Send individual UTF-8 bytes so neither a frame nor a code point needs
+  // to fit inside one read. The test controls when the next event arrives.
+  const emit = (type, data) => {
+    cy.then(() => {
+      const bytes = new TextEncoder().encode(eventFrame(type, data));
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+    });
+  };
+
+  return {
+    request: () => cy.then(() => started.promise),
+    text: (chunk) => emit("TEXT_MESSAGE_CONTENT", { chunk }),
+    emit,
+    finish(payload) {
+      emit("STATE_DELTA", payload);
+      emit("RUN_FINISHED", { status: "success" });
+      cy.then(() => controller.close());
+    },
+    aborted: () => cy.then(() => expect(signal.aborted).to.equal(true)),
+  };
 }
