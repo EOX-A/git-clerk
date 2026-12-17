@@ -1,0 +1,7 @@
+{
+  "message": "I prepared the coastal report.",
+  "draft": {
+    "title": "Water quality",
+    "files": { "reports/coast.md": "# Coastal water quality\n" }
+  }
+}

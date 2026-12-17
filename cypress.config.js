@@ -2,13 +2,10 @@ import { defineConfig } from "cypress";
 
 export default defineConfig({
   e2e: {
-    baseUrl: "http://localhost:3000",
+    baseUrl: "http://localhost:3001",
     projectId: "git-clerk",
-    testIsolation: false,
+    testIsolation: true,
     viewportWidth: 1366,
     viewportHeight: 768,
-    setupNodeEvents(on, config) {
-      // implement node event listeners here
-    },
   },
 });

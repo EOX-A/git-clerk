@@ -59,11 +59,9 @@ jobs:
         run: npm run test:serve &
         env:
           CI: true
-          GITCLERK_GITHUB_REPO: octocat/Hello-World
-          GITCLERK_GITHUB_TOKEN: dummy-token
 
       - name: Wait for server to be ready 💻
-        run: npx wait-on http://localhost:3000
+        run: npx wait-on http://localhost:3001
 
       - name: Run Cypress tests 👀
         run: npm run test:ga

@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 .DS_Store
 dist
+dist-v2
 dist-ssr
 coverage
 *.local
@@ -17,6 +18,7 @@ coverage
 cypress/videos/
 cypress/screenshots/
 cypress/downloads/
+cypress/docs
 
 # Editor directories and files
 .vscode/*
@@ -30,3 +32,7 @@ cypress/downloads/
 .env
 
 *.tsbuildinfo
+test/
+!/test/
+/test/*
+!/test/v2-editor-line-endings.test.js

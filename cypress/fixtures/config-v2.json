@@ -1,0 +1,7 @@
+{
+  "gitBrokerUrl": "",
+  "chat": {
+    "backend": { "baseUrl": "" },
+    "features": { "manualSessionCreation": true }
+  }
+}

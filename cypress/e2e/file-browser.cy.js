@@ -1,132 +1,75 @@
-import contents from "../fixtures/contents:get.json";
-import content from "../fixtures/content:get.json";
-import ghConfig from "../fixtures/gh-config.json";
-import files from "../fixtures/files:get.json";
-import { GITHUB_HOST_REGEX } from "../enums";
+import {
+  browseFolders,
+  preserveExpandedFolders,
+  retryRoot,
+  retryFolder,
+  ignoreOlderDirectory,
+  openTreeFile,
+  openFolderMenu,
+  navigateFileMenu,
+  createRootFile,
+  createNestedFile,
+  cancelInlineEdit,
+  cancelByCollapse,
+  rejectLocalNames,
+  rejectRemoteName,
+  renameTextFile,
+  preserveUnverifiedOriginal,
+  recoverFailedRemoval,
+  cancelDeletion,
+  deleteFile,
+  protectUnsavedFile,
+  protectChangedFile,
+  hideReadOnlyActions,
+} from "./cases/file-browser/index.js";
 
-const dummySession = {
-  url: "https://api.github.com/repos/",
-  html_url: "https://github.com/",
-  node_id: "PR_foo_bar_5",
-  number: 5,
-  title: "Foo: Bar 5",
-  draft: false,
-  state: "open",
-};
-
-const dummyFile = {
-  filename: "code.js",
-  status: "added",
-  additions: 34,
-  deletions: 0,
-  changes: 34,
-};
-
-let editSession = false;
-let isUploadFile = false;
-
-describe("File browser related tests", () => {
-  beforeEach(() => {
-    // Intercept the GET request to get the content of the file
-    cy.intercept(
-      {
-        method: "GET",
-        url: new RegExp(
-          `${GITHUB_HOST_REGEX}\\/repos\\/[^/]+\\/${ghConfig.repo}/contents/[^/]+`,
-        ),
-      },
-      (req) => {
-        req.reply({
-          ...content,
-          content: editSession ? "ewogIGR1bW15OiAiZHVtbXkiCn0=" : "IA==",
-          name: "catalog.json",
-          path: "catalog.json",
-        });
-      },
-    ).as("getContent");
-
-    // Intercept the GET request to get the files list
-    cy.intercept(
-      {
-        method: "GET",
-        url: new RegExp(
-          `${GITHUB_HOST_REGEX}\\/repos\\/[^/]+\\/${ghConfig.repo}/pulls/[^/]+/files`,
-        ),
-      },
-      (req) => {
-        let tempData = files;
-        // Add uploaded file if flag is set
-        if (isUploadFile) {
-          tempData.push(dummyFile);
-          isUploadFile = false;
-        }
-
-        req.reply(tempData);
-      },
-    ).as("getFiles");
+describe("File browser", () => {
+  describe("Repository tree", () => {
+    it("sorts folders first and loads children only on first expansion", () =>
+      browseFolders());
+    it("refreshes expanded folders at the new revision after saving", () =>
+      preserveExpandedFolders());
+    it("retries a failed repository root load", () => retryRoot());
+    it("retries only the failed folder and keeps its siblings visible", () =>
+      retryFolder());
+    it("ignores a late folder response from the previous revision", () =>
+      ignoreOlderDirectory());
+    it("opens an existing file and distinguishes active, open and modified rows", () =>
+      openTreeFile());
+    it("opens a folder menu on right-click and dismisses it on an outside click", () =>
+      openFolderMenu());
+    it("navigates the file menu by keyboard and restores focus on Escape", () =>
+      navigateFileMenu());
   });
 
-  // Test to check if the files list is rendered correctly
-  it("Render files list", () => {
-    cy.visit("/123");
-    cy.get(".navbar .v-btn.session-file-btn").click();
-    cy.get(".files-browse-list", { timeout: 12000 }).should(
-      "have.length",
-      contents.length,
-    );
-  });
-
-  // Test to check if the new file is added correctly
-  it("Add new file", () => {
-    cy.get(".add-file-btn").click();
-    cy.get(".v-list-item").eq(0).click();
-    cy.get(".session-create-field .session-name-field .v-field__input").type(
-      dummySession.title,
-      {
-        delay: 100,
-      },
-    );
-    cy.get(".new-session-btn").click();
-    cy.wait("@createPulls");
-    cy.get(".add-file-field").type("newFile.txt", { delay: 100 });
-    cy.get(".add-file-button").click();
-    cy.wait("@getContent", { requestTimeout: 10000 }).then(() => {
-      cy.location("pathname", { timeout: 10000 }).should(
-        "eq",
-        "/123/bmV3RmlsZS50eHQ=",
-      );
-    });
-  });
-
-  // Test to check if the existing file is edited correctly
-  it("Edit existing file", () => {
-    editSession = true;
-    cy.get(".navbar .v-btn.session-file-btn").click();
-    cy.get(".files-browse-list").eq(6).click();
-    cy.get(".current-session-btn").click();
-    cy.location("pathname", { timeout: 10000 }).should(
-      "eq",
-      "/123/Y2F0YWxvZy5qc29u",
-    );
-    cy.visit("/123");
-  });
-
-  // Test to check if the file is uploaded correctly
-  it("Upload file", () => {
-    cy.get(".navbar .v-btn.session-file-btn").click();
-    cy.get(".add-file-btn").click();
-    cy.get(".v-list-item").eq(1).click();
-    cy.get(".current-session-btn").click();
-    cy.get('input[type="file"]').selectFile("cypress/fixtures/code.js", {
-      force: true,
-    });
-    cy.get(".v-list input").should("have.value", dummyFile.filename);
-    isUploadFile = true;
-    cy.get(".upload-file-btn").click();
-    cy.wait("@getFiles");
-    cy.get(".files-list")
-      .eq(files.length)
-      .find(".file-title")
-      .should("have.text", dummyFile.filename);
+  describe("File operations", () => {
+    it("creates and opens an empty file in the repository root", () =>
+      createRootFile());
+    it("creates a nested file with spaces and Unicode in its name", () =>
+      createNestedFile());
+    it("cancels inline creation and rename with Escape", () =>
+      cancelInlineEdit());
+    it("cancels a nested creation when its parent collapses", () =>
+      cancelByCollapse());
+    it("rejects invalid names and duplicate siblings before checking the branch", () =>
+      rejectLocalNames());
+    it("blocks a path already occupied on the live branch", () =>
+      rejectRemoteName());
+    it("verifies the text copy before removing the original and replacing its tab", () =>
+      renameTextFile());
+    it("keeps the original when the copy fails verification", () =>
+      preserveUnverifiedOriginal());
+    it("exposes both paths when deletion fails after copying", () =>
+      recoverFailedRemoval());
+    it("cancels deletion without changing the selected file", () =>
+      cancelDeletion());
+    it("deletes a confirmed file and refreshes tabs, tree and Changes", () =>
+      deleteFile());
+    it("blocks rename and deletion without losing unsaved edits", () =>
+      protectUnsavedFile());
+    it("blocks rename and deletion when the remote blob changed", () =>
+      protectChangedFile());
+    it("hides file actions in a read-only repository", () =>
+      hideReadOnlyActions());
   });
 });

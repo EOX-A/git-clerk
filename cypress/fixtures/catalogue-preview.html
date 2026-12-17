@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Catalogue preview fixture</title>
+  </head>
+  <body>
+    <label>Name <input /></label>
+    <button disabled>Apply</button>
+    <script>
+      const field = document.querySelector("input");
+      const apply = document.querySelector("button");
+      let catalogue;
+      window.addEventListener("message", (event) => {
+        if (
+          event.source !== parent ||
+          event.origin !== location.origin ||
+          event.data?.type !== "SCHEMA_DATA_EDITOR_UPDATE"
+        )
+          return;
+        catalogue = event.data.detail;
+        field.value = catalogue.name;
+        field.readOnly = apply.disabled = event.data.readOnly;
+      });
+      apply.onclick = () => {
+        parent.postMessage(
+          {
+            type: "SCHEMA_DATA_PREVIEW_UPDATE",
+            detail: { ...catalogue, name: field.value },
+          },
+          location.origin,
+        );
+      };
+    </script>
+  </body>
+</html>

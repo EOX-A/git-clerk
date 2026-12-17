@@ -1,0 +1,12 @@
+{
+  "number": 46,
+  "title": "New observations",
+  "author": "git-broker",
+  "base_branch": "main",
+  "head_sha": "revision-46",
+  "state": "open",
+  "draft": true,
+  "changed_files": 0,
+  "updated_at": "2026-01-06T12:00:00Z",
+  "html_url": "https://github.com/example/catalog/pull/46"
+}
