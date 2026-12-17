@@ -62,7 +62,7 @@
     "cypress": "^15.21.2",
     "eslint-plugin-vue": "^9.28.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^5.3.1",
+    "vite": "^6.4.6",
     "vite-plugin-static-copy": "^2.3.2"
   }
 }
